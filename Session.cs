@@ -46,7 +46,7 @@ static class Archive {
   using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
   using(var z=new ZipArchive(stream,ZipArchiveMode.Create)){
    var list=new List<string>();
-   foreach(string name in new[]{"setup.csv","zeal_procs.csv","batches.csv","activations.csv","characters.csv","timeline.csv","SUMMARY.txt","presses.csv","coverage.csv","ability_matches.csv","press_evidence.csv"}){
+   foreach(string name in new[]{"setup.csv","zeal_procs.csv","batches.csv","activations.csv","characters.csv","timeline.csv","SUMMARY.txt","presses.csv","coverage.csv","ability_matches.csv","press_evidence.csv","left_clicks.csv","ground_targets.csv"}){
     var p=Path.Combine(src,name);if(File.Exists(p))list.Add(p);
    }
    foreach(string d in Directory.GetDirectories(src)){
@@ -182,9 +182,12 @@ sealed class Session {
      inputs.Export(path);
      int covered=inputs.fights.Count(f=>f.spans.Count>0);
      int actionPulls=inputs.fights.Count(f=>f.acts.Count>0);
-     inputSummary="Selected combat shortcuts  "+inputs.buttons.Length+"   |   Presses analysed (raw letter times excluded)  "+inputs.Saved+"   |   Inferred matches (by fold)  "+inputs.Inferred+"   |   Activations with matched presses  "+inputs.Matched;
+     inputSummary="Selected combat shortcuts  "+inputs.buttons.Length+"   |   Presses analysed (raw letter and OEM key times excluded)  "+inputs.Saved+"   |   Inferred matches (by fold)  "+inputs.Inferred+"   |   Activations with matched presses  "+inputs.Matched;
      inputSummary+=Environment.NewLine+"Combat entries  "+inputs.fights.Count+"   |   With owner actions  "+actionPulls+"   |   With shortcut coverage  "+covered;
      if(covered==0)warning+="No shortcut coverage. Check combat log, focus and pause status. ";
+     inputSummary+=Environment.NewLine+"Left-click timing  "+(inputs.clicksEnabled?"on, "+inputs.ClickSaved+" sampled button downs":"off")+
+      Environment.NewLine+"Ground activations  "+inputs.GroundCount+"   |   Possible repeat key  "+inputs.GroundKey+"   |   Possible click  "+inputs.GroundLeft+
+      Environment.NewLine+"See ground_targets.csv. A selection is not a submission. Confirmations are candidates only. Check clock alignment before timing them.";
      if(inputs.clockConflict.Count>0)warning+="Clock conflict. Affected log matches suppressed. ";
      if(inputs.failed)warning+="Shortcut sampler interrupted. ";
      if(inputs.Saved==0)warning+="No combat presses. ";
@@ -198,7 +201,7 @@ sealed class Session {
    if(logs!=null && (logs.Issues>0||logs.Skipped>0||logs.Fragments>0||logs.warning!=""))warning+="Check log continuity. ";
    if(problem!="")warning+="Interrupted. ";
    string summary=string.Join(Environment.NewLine,new[]{
-    "SWTOR Raid Timing 1.5.0  |  local session",
+    "SWTOR Raid Timing 1.6.1  |  local session",
     "Start UTC  "+first.utc.ToString("O",Csv.Inv),"End UTC  "+(stop?StopUtc:DateTime.UtcNow).ToString("O",Csv.Inv),
     "Late log rows recovered  "+late,"Incomplete final fragments  "+(logs==null?0:logs.Fragments),
     "Game segments  "+parts,"TCP polls with fresh RTT  "+samples,"Frame records  "+framesN,

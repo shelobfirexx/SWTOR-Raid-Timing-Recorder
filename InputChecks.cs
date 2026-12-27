@@ -17,7 +17,38 @@ static class InputChecks {
   var m=new CombatInput(b,()=>false,()=>DateTime.MaxValue);
   m.ProcessId(123);m.Change(1,"500");return m;
  }
+ static void CheckExpandedKeys(string root){
+  Test(Bind.LayoutLabel(49,"&")=="1 · &"&&Bind.LayoutLabel(50,"é")=="2 · é"&&Bind.LayoutLabel(53,"(")=="5 · (","French top row");
+  Test(Bind.LayoutLabel(226,"<")=="< (OEM 226)"&&Bind.LayoutLabel(222,"")=="OEM 222","ISO and unnamed keys");
+  Test(Bind.Allowed.Distinct().Count()==Bind.Allowed.Length&&Bind.Allowed.All(k=>Bind.Label(k).Length>0),"distinct named keys");
+  int[] keys={186,187,188,189,190,192,219,220,221,222,223,226,33,34,35,36,37,38,39,40,45,46,106,107,108,109,110,111,124,135};
+  Test(keys.All(k=>Enumerable.Range(0,8).All(m=>Bind.Valid(k*8+m))),"expanded keys with exact modifiers");
+  Test(new[]{1,2,9,13,16,17,18,27,32,191,255,256}.All(k=>!Bind.Valid(k*8)),"reserved controls excluded");
+  Test(Enumerable.Range(Bind.Groups.Length-5,5).SelectMany(g=>Bind.Preset(g,6)).All(b=>b.Mask==6),"new preset modifiers");
+  var codes=new[]{226*8+1,226*8+1,188*8+4,37*8,107*8,0,13*8,191*8+1,1*8,32*8+4,4096};
+  string xml="<Keybindings Version='1'><KeybindingGroup>"+string.Concat(codes.Select((c,i)=>"<Keybinding Name='LeftQuickslot"+(i+1)+"'><Key>"+c+"</Key></Keybinding>"))+"<Keybinding Name='Chat'><Key>8</Key></Keybinding></KeybindingGroup></Keybindings>";
+  var issues=new List<string>();Bind[] result;
+  using(var stream=new MemoryStream(Encoding.UTF8.GetBytes(xml)))result=Bind.ParseDetailed(stream,issues);
+  Test(issues.Count==5&&result.Length==4,"five skipped, duplicate collapsed, empty and chat ignored");
+  Test(issues[0].Contains("LeftQuickslot7")&&issues[0].Contains("Enter")&&issues[1].Contains("Shift +")&&issues[1].Contains("chat pause"),"slot and chat reasons");
+  Test(issues[2].Contains("separate consent")&&issues[3].Contains("Ctrl + Space")&&issues[4].Contains("XML 4096")&&issues[4].Contains("Unknown key"),"explicit and unknown reasons");
+  Test(result.Single(b=>b.Key==226).Mask==1&&result.Count(b=>b.MatchedOnly)==2,"OEM privacy and Shift retained");
+  issues.Clear();
+  using(var stream=new MemoryStream(Encoding.UTF8.GetBytes(xml.Replace("<Key>0</Key>","<Key>bad</Key>"))))Bind.ParseDetailed(stream,issues);
+  Test(issues.Count==6&&issues[0].Contains("invalid numeric"),"malformed entry identified");
+  var sim=Input(result);sim.Observe("p","1",start,1,"enter","","");
+  sim.Step(Fake(start),id=>true,k=>false);
+  sim.Step(Fake(start.AddMilliseconds(4)),id=>true,k=>k==226||k==16);
+  sim.Step(Fake(start.AddMilliseconds(8)),id=>true,k=>k==37);
+  Test(sim.Count==2,"ISO key and arrow simulated edges");
+  sim.Step(Fake(start.AddMilliseconds(12)),id=>true,k=>k==191);
+  Test(sim.Paused,"slash guard");
+  sim.Observe("p","1",start.AddMilliseconds(20),2,"exit","","");
+  string path=Dir(root,"expanded");sim.Export(path);
+  Test(File.ReadAllLines(Path.Combine(path,"presses.csv")).Length==2,"raw ISO press omitted, arrow retained");
+ }
  public static void TestAll(string root){
+  CheckExpandedKeys(root);
   string profile=Dir(root,"different profile");
   string folder=Quickbars.ExportDirectory(profile,null);
   Test(folder==Path.Combine(profile,@"SWTOR\swtor\settings\Keybindings"),"profile relative exports");
@@ -82,7 +113,7 @@ static class InputChecks {
   var map=new ButtonMap("Raid-20261226-120000-Test-aabbcc",m.buttons);
   string firstId=File.ReadLines(Path.Combine(d,"presses.csv")).Skip(1).First().Split(',')[2];
   Test(m.Matched==0&&map.Count==3,"no recognised abilities required to show shortcut list");
-  Test(map.Shortcut(int.Parse(firstId.Substring(1))-1)=="Shift + 1","actual first exported button ID matches private list");
+  Test(map.Shortcut(int.Parse(firstId.Substring(1))-1)=="Shift + "+Bind.Label(49),"actual first exported button ID matches private list");
   Test(Enumerable.Range(0,map.Count).Any(i=>map.Shortcut(i)=="Mouse 5"),"mouse label available");
   // Even a protected local list accidentally placed in the session directory
   // must remain outside the allowlist for both normal and recovery exports.
@@ -90,7 +121,7 @@ static class InputChecks {
   Test(m.Saved==3,"late exit trims unconfirmed tail");
   File.WriteAllText(Path.Combine(d,"mybindings.xml"),xml);
   using(var a=ZipFile.OpenRead(Archive.Save(d,root))){
-   Test(a.Entries.Count==4&&a.GetEntry("mybindings.xml")==null,"only whitelisted artifacts");
+   Test(a.Entries.Count==5&&a.GetEntry("ground_targets.csv")!=null&&a.GetEntry("left_clicks.csv")==null&&a.GetEntry("mybindings.xml")==null,"only whitelisted artifacts");
    using(var r=new StreamReader(a.GetEntry("presses.csv").Open())){
     string text=r.ReadToEnd();Test(text.Contains("B0")&&!text.Contains("Shift")&&!text.Contains("Mouse")&&!text.Contains("key"),"no binding details");
    }

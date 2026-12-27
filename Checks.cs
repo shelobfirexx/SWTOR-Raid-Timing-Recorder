@@ -289,7 +289,7 @@ class Checks {
   string name="Raid-20261226-120000-Example-123abc",folder=Path.Combine(root,"private");
   var all=new[]{new Bind(392,"Example skill"),new Bind(65*8+5),new Bind(96*8+2),new Bind(112*8),new Bind(5*8)}.Concat(Bind.Preset(0,0).Skip(1)).ToArray();
   var local=new ButtonMap(name,all);
-  Check(local.Shortcut(0)=="1"&&local.Shortcut(1)=="Shift + Ctrl + A"&&local.Shortcut(2)=="Alt + Num 0","button labels with modifiers");
+  Check(local.Shortcut(0)==Bind.Label(49)&&local.Shortcut(1)=="Shift + Ctrl + A"&&local.Shortcut(2)=="Alt + Num 0","button labels with modifiers");
   Check(local.Shortcut(3)=="F1"&&local.Shortcut(4)=="Mouse 4","function and mouse labels");
   Check(!Directory.Exists(folder)&&ButtonMap.Saved(folder).Length==0,"memory-only by default");
   Check(Evidence.Slot(0)=="B01"&&Evidence.Slot(99)=="B100","ID padding");
@@ -333,14 +333,14 @@ class Checks {
   CultureInfo.CurrentCulture=new CultureInfo("de-DE");
   var root=NewDir(Directory.GetCurrentDirectory(),"checks-"+Guid.NewGuid().ToString("N").Substring(0,9));
   if(args.Length==2&&args[0]=="--pilot"){ReplayPulls.Run(args[1],root);return;}
-  Console.WriteLine(root);Core(root);InputChecks.TestAll(root);
+  Console.WriteLine(root);Core(root);InputChecks.TestAll(root);GroundChecks.Test(root);
   if(args.Length==1){
    InputChecks.Replay(root,args[0],-1,false);
    InputChecks.Replay(root,args[0],-1,true);
 
   }
   System.Windows.Forms.Application.EnableVisualStyles();
-  MapChecks(root);Console.WriteLine("Button ID checks passed. Total recorder checks including button IDs: "+n);
+  GroundChecks.UI();MapChecks(root);Console.WriteLine("Button ID checks passed. Total recorder checks including button IDs: "+n);
   using(var preview=new Quickbars(new[]{new Bind(392),new Bind(393),new Bind(392+2)})){
    var h=preview.Handle;foreach(System.Windows.Forms.Control x in preview.Controls){h=x.Handle;}preview.PerformLayout();
    using(var image=new System.Drawing.Bitmap(preview.Width,preview.Height)){

@@ -20,11 +20,12 @@ sealed class CombatInput {
   public DateTime start,end;public long qStart,qEnd;public int polls;public double worst;
  }
  internal sealed class Act {
-  public DateTime utc;public long line;public string skill,name;
+  public DateTime utc,seen;public long line;public string skill,name;
  }
  internal sealed class Fight {
   public int number,setup,queue;public string actor,part;public DateTime start,last;
   public readonly List<Span> spans=new List<Span>();
+  public readonly List<Tap> clicks=new List<Tap>();
   public readonly List<Tap> taps=new List<Tap>();
   public readonly List<Act> acts=new List<Act>();
  }
@@ -45,10 +46,13 @@ sealed class CombatInput {
  public volatile bool failed;
  public volatile string status="Waiting for your next pull";
  public int Count {get;private set;}
- public int Saved,Matched,Inferred,Known;
+ public int Saved,Matched,Inferred,Known,ClickCount,ClickSaved,GroundCount,GroundKey,GroundLeft;
+ public readonly bool clicksEnabled;
+ bool leftHeld;
  public bool Paused {get{lock(gate)return pause;}}
  public void Pause(bool value){lock(gate){pause=value;active=null;status=pause?"Paused • resume after typing":"Waiting for combat";}}
- public CombatInput(Bind[] source,Func<bool> stop,Func<DateTime> limit){
+ public CombatInput(Bind[] source,Func<bool> stop,Func<DateTime> limit,bool leftClicks=false){
+  clicksEnabled=leftClicks;
   if(source==null||source.Length==0||source.Any(b=>!Bind.Valid(b.code))||source.Select(b=>b.code).Distinct().Count()!=source.Length)throw new ArgumentException("Choose distinct combat shortcuts.");
   // Random order prevents the output IDs from revealing a preset or scan order.
   buttons=source.OrderBy(b=>Guid.NewGuid()).ToArray();keys=buttons.Select(x=>x.Key).Distinct().ToArray();
@@ -67,7 +71,7 @@ sealed class CombatInput {
    if(current!=null&&current.part==part&&stamp>current.last)current.last=stamp;
   }
  }
- public void Observe(string part,string actor,DateTime t,long line,string kind,string skill,string name){
+ public void Observe(string part,string actor,DateTime t,long line,string kind,string skill,string name,DateTime? firstSeen=null){
   lock(gate){
    if(kind=="enter"){
     current=null;active=null;
@@ -83,7 +87,7 @@ sealed class CombatInput {
    }
    if(kind!="ability")return;
    if(t>current.last)current.last=t;
-   current.acts.Add(new Act{utc=t,line=line,skill=skill,name=name});
+   current.acts.Add(new Act{utc=t,seen=firstSeen??t,line=line,skill=skill,name=name});
   }
  }
  public void Start(){
@@ -114,6 +118,7 @@ sealed class CombatInput {
    if(down(13)||down(191)){Pause(true);return false;}
    int mask=(down(16)?1:0)|(down(18)?2:0)|(down(17)?4:0);
    for(int i=0;i<keys.Length;i++)now[i]=down(keys[i]);
+   bool left=clicksEnabled&&down(1);
    if(!front(id)||stopped()||finish){active=null;return false;}
    double gap=active==null?0:(clock.q-active.qEnd)*1000.0/Stopwatch.Frequency;
    if(active!=null&&Math.Abs((t-active.end).TotalMilliseconds-gap)>100)clockConflict.Add(f.part);
@@ -122,14 +127,15 @@ sealed class CombatInput {
     active=new Span{start=t,qStart=clock.q};f.spans.Add(active);
    }else{
     active.worst=Math.Max(gap,active.worst);
+    if(left&&!leftHeld){f.clicks.Add(new Tap{utc=t,qpc=clock.q,gap=gap,slot=-1});ClickCount++;}
     for(int i=0;i<keys.Length;i++)if(now[i]&&!held[i]){
      int code=keys[i]*8+mask;
      int index=Array.FindIndex(buttons,b=>b.code==code);if(index<0)continue;
      f.taps.Add(new Tap{utc=t,qpc=clock.q,gap=gap,slot=index});Count++;
     }
    }
-   Array.Copy(now,held,now.Length);active.end=t;active.qEnd=clock.q;active.polls++;
-   status="Sampling • "+Count+" presses seen";return true;
+   leftHeld=left;Array.Copy(now,held,now.Length);active.end=t;active.qEnd=clock.q;active.polls++;
+   status="Sampling • "+Count+" presses"+(clicksEnabled?" • "+ClickCount+" clicks":"");return true;
   }
  }
  public void Export(string path){
@@ -137,6 +143,8 @@ sealed class CombatInput {
   foreach(var f in fights){
    if(stopped()&&stopUtc()<f.last)f.last=stopUtc();
    f.taps.RemoveAll(p=>p.utc>f.last||p.utc<f.start);
+   f.clicks.RemoveAll(p=>p.utc>f.last||p.utc<f.start);
+   ClickSaved+=f.clicks.Count;
    f.spans.RemoveAll(s=>s.start>f.last||s.end<s.start||s.polls<2);
    foreach(var s in f.spans)if(s.end>f.last){
     s.qEnd=s.qStart+(long)((f.last-s.start).TotalSeconds*Stopwatch.Frequency);
@@ -145,6 +153,6 @@ sealed class CombatInput {
    Saved+=f.taps.Count;
   }
   try{Evidence.Write(this,path);}
-  finally{foreach(var f in fights)f.taps.RemoveAll(p=>buttons[p.slot].Letter);}
+  finally{foreach(var f in fights)f.taps.RemoveAll(p=>buttons[p.slot].MatchedOnly);}
  }
 }

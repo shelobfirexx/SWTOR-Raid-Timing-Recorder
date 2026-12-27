@@ -10,8 +10,8 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("SWTOR Raid Timing")]
 [assembly: AssemblyProduct("SWTOR Raid Timing")]
-[assembly: AssemblyVersion("1.5.0.0")]
-[assembly: AssemblyFileVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.6.1.0")]
+[assembly: AssemblyFileVersion("1.6.1.0")]
 
 // A failure to open the folder is independent of the export result.
 internal static class FolderViewer {
@@ -61,7 +61,7 @@ sealed class Recorder : Form {
  }
  Label shortcutStatus;
  ToolStripMenuItem pauseItem;
- Bind[] selected=new Bind[0];
+ Bind[] selected=new Bind[0];bool captureLeft;
  string[] review=new string[0];
  bool notified;
  void Review(){
@@ -74,15 +74,15 @@ sealed class Recorder : Form {
  }
  void Configure(){
   if(run!=null){TogglePause();return;}
-  using(var dlg=new Quickbars(selected)){
+  using(var dlg=new Quickbars(selected,captureLeft)){
    if(dlg.ShowDialog(this)!=DialogResult.OK)return;
-   selected=dlg.Result;
+   selected=dlg.Result;captureLeft=dlg.CaptureLeft;
    ShowChoice();
   }
  }
  void ShowChoice(){
   shortcuts.Text="Combat shortcuts…";shortcuts.Enabled=raw.Checked;
-  shortcutStatus.Text=selected.Length==0?"Off   /   Optional, requires combat log":selected.Length+" approved   /   Pause before typing";
+  shortcutStatus.Text=selected.Length==0?"Off   /   Optional, requires combat log":selected.Length+(captureLeft?" + left clicks":" approved")+"   /   Pause before typing";
   shortcutStatus.ForeColor=selected.Length==0?muted:mint;
  }
  void TogglePause(){
@@ -132,11 +132,11 @@ sealed class Recorder : Form {
   return Put(new CheckBox{Text=s,Checked=true,AutoSize=false,ForeColor=light,UseMnemonic=false,Font=new Font("Segoe UI",10)},24,y,566,24);
  }
  public Recorder(bool previewOnly=false){
-  Text="SWTOR Raid Timing   /   1.5.0";StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedSingle;
+  Text="SWTOR Raid Timing   /   1.6.1";StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedSingle;
   Font=new Font("Segoe UI",10);BackColor=bg;ForeColor=light;MaximizeBox=false;AutoScroll=true;
   AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(614,709);
   Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath)??SystemIcons.Application;
-  L("SWTOR    /    RAID TIMING     •     1.5.0",24,17,370,22,9,mint,true);
+  L("SWTOR    /    RAID TIMING     •     1.6.1",24,17,370,22,9,mint,true);
   elapsed=L("00:00:00",445,34,145,38,16,light,true);elapsed.TextAlign=ContentAlignment.TopRight;
   title=L("Ready to record",22,39,418,39,20,light,true);
   help=L(Session.Admin?"Full timing enabled. Turn on SWTOR combat logging before starting.":"For TCP latency and jitter, close this app and use Run as administrator.",24,82,582,40,10,Session.Admin?muted:amber);
@@ -175,7 +175,7 @@ sealed class Recorder : Form {
   B("Open log folder",222,632,159,(s,e)=>OpenLogs());B("Hide to tray",392,632,197,(s,e)=>Hide());
   reviewButton=B("Review matches",392,632,197,(s,e)=>Review());reviewButton.Visible=false;
   tips.SetToolTip(choose,"Optional. Choose the folder that contains the current SWTOR combat files.");
-  raw.CheckedChanged+=(s,e)=>{if(run==null){if(!raw.Checked)selected=new Bind[0];ShowChoice();DisplayFolder();}};
+  raw.CheckedChanged+=(s,e)=>{if(run==null){if(!raw.Checked){selected=new Bind[0];captureLeft=false;}ShowChoice();DisplayFolder();}};
   L("Use the tray menu to pause shortcuts before chat. Resume explicitly after typing.",24,678,570,24,9,muted);
   DisplayFolder();
   if(previewOnly)return;
@@ -260,7 +260,7 @@ sealed class Recorder : Form {
    if(!Session.Admin && MessageBox.Show(this,"Windows may block TCP and frame samples. To collect full timing, close this app and use Run as administrator with your own Windows account.\n\nContinue with limited access?","Limited access",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
    ready="";
    var next=new Session(p,raw.Checked,frame.Checked,logFolder);
-   if(raw.Checked&&selected.Length>0)next.inputs=new CombatInput(selected,()=>next.stop,()=>next.StopUtc);
+   if(raw.Checked&&selected.Length>0)next.inputs=new CombatInput(selected,()=>next.stop,()=>next.StopUtc,captureLeft);
    lastMap=null;reviewButton.Visible=false;review=new string[0];run=next;notified=false;ControlsFor(true);help.ForeColor=muted;
    new Thread(run.Run){IsBackground=true,Name="Raid recorder"}.Start();RefreshSession();
   }catch(Exception ex){Msg(ex.Message);}
@@ -287,13 +287,13 @@ sealed class Recorder : Form {
   net.ForeColor=s.net.StartsWith("Flow")?light:amber;log.ForeColor=s.log.StartsWith("Idle")||s.log.Contains("Waiting")?amber:light;
   tray.Text=TrayText(s);
   if(!s.done)return;
-  ready=s.zip;run=null;ControlsFor(false);selected=new Bind[0];ShowChoice();
+  ready=s.zip;run=null;ControlsFor(false);selected=new Bind[0];captureLeft=false;ShowChoice();
   if(s.inputs!=null){
    // Preserve the approved button list in export order even if no ability met
    // the match threshold. Never retain the sampler or the session record here.
    lastMap=new ButtonMap(Path.GetFileName(s.path),s.inputs.buttons);
    detail.Text="Check IDs before closing →";
-   shortcutStatus.Text=s.inputs.Saved+" presses analysed   /   "+s.inputs.Matched+" activations matched";
+   shortcutStatus.Text=s.inputs.Saved+" presses   /   "+s.inputs.Matched+" matches"+(s.inputs.clicksEnabled?"   /   "+s.inputs.ClickSaved+" clicks":"");
    review=s.inputs.review.ToArray();reviewButton.Visible=review.Length>0;if(reviewButton.Visible)reviewButton.BringToFront();
   }
   if(closing){Close();return;}

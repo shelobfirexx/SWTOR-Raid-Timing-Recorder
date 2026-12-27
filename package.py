@@ -3,7 +3,7 @@ from zipfile import ZipFile,ZIP_DEFLATED
 import hashlib,shutil,sys
 root=Path(__file__).parent.resolve()
 out=Path(sys.argv[1]).resolve()
-base='SWTOR-Raid-Timing-1.5.0'
+base='SWTOR-Raid-Timing-1.6.1'
 pkg=out/(base+'-Players')
 pkg.mkdir(parents=True,exist_ok=True)
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -21,4 +21,4 @@ for n in files:shutil.copy2(root/n,pkg/n)
 bundle('Players',pkg,files+['SHA256SUMS.txt'])
 shutil.copy2(root/files[0],out/(base+'.exe'))
 shutil.copy2(root/'LEADER.md',out/(base+'-Guide.md'))
-bundle('Leader-and-Source',root,['LEADER.md','START HERE.txt','compare_raid.py','check_ready.py','test_ready.py','package.py','build.ps1','app.manifest','timing.ico','PresentMon.exe','PresentMon-LICENSE.txt']+[n+'.cs' for n in 'PathStats Capture Logs Session Recorder Quickbars CombatInput Evidence ButtonMap Checks InputChecks ReplayPulls'.split()])
+bundle('Leader-and-Source',root,['LEADER.md','START HERE.txt','compare_raid.py','check_ready.py','test_ready.py','test_ground.py','package.py','build.ps1','app.manifest','timing.ico','PresentMon.exe','PresentMon-LICENSE.txt']+[n+'.cs' for n in 'PathStats Capture Logs Session Recorder Quickbars CombatInput Evidence Ground GroundChecks ButtonMap Checks InputChecks ReplayPulls'.split()])

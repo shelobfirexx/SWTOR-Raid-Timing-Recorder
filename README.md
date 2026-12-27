@@ -1,14 +1,22 @@
-# SWTOR Raid Timing Recorder 1.5.0
+# SWTOR Raid Timing Recorder 1.6.1
 
 A Windows x64 recorder for comparing ability timing across raid perspectives. It collects local timing data for SWTORSim research. There is no automatic upload. The Windows build is unsigned.
 
-**[Download v1.5.0 for Windows x64](https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/releases/download/v1.5.0/SWTOR-Raid-Timing-1.5.0-Players.zip)** · [All releases](https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/releases) · [Read the player instructions](START%20HERE.txt) · [Raid leader and analysis guide](LEADER.md)
+[Download the player ZIP](SWTOR-Raid-Timing-1.6.1-Players.zip) · [Read the player instructions](START%20HERE.txt) · [Raid leader and analysis guide](LEADER.md)
+
+## Changes in 1.6.1
+
+Quickbar XML imports now accept more punctuation and ISO keys, arrows, Home, End, Page Up/Down, Insert, Delete, numpad operators and F13–F24. Number-row and punctuation labels use the active Windows layout. The scrollable import report identifies each skipped slot, key or code, and reason. Raw OEM key presses now have the same export restrictions as letters.
 
 ## Before recording
 
 Read the player instructions before running the program. Combat log and frame capture are enabled by default. Combat logs may identify other players. Review each session ZIP privately. **Do not post session ZIPs, combat logs or keybinding files in this repository or in issues.**
 
-Combat shortcut timing is optional and off by default. Review the selection for each session. Pause before typing in game. A selected button can register during chat if the automatic pause misses it. The export omits raw letter press rows, but inferred matches can disclose timings. Other selected buttons can have unmatched presses in the ZIP.
+Combat shortcut timing is optional and off by default. Review the selection for each session. Pause before typing in game. A selected button can register during chat if the automatic pause misses it. The export omits raw letter and OEM key press rows, but inferred matches can disclose timings. Other selected buttons can have unmatched presses in the ZIP.
+
+## Optional left-click timing
+
+Under Combat shortcuts, add the shortcuts you use and opt in to left-click timing separately. Review consent again after changes. The ZIP can include timestamps for all monitored combat clicks, including unrelated ones. No mouse positions or movement are collected. The first key can open a targeting circle. [Ground.cs](Ground.cs) separates it from a possible second key or click. Uncertain cases stay unresolved. The leader guide covers interpretation and clock alignment.
 
 ## Zeal guild perk
 
@@ -36,14 +44,14 @@ A local press cannot prove server acceptance. Missing evidence cannot establish 
 Run these PowerShell commands in the download folder. Run the second command in the extracted player folder.
 
 ```powershell
-Get-FileHash .\SWTOR-Raid-Timing-1.5.0-Players.zip -Algorithm SHA256
+Get-FileHash .\SWTOR-Raid-Timing-1.6.1-Players.zip -Algorithm SHA256
 Get-FileHash .\SWTOR-Raid-Timing.exe -Algorithm SHA256
 ```
 
-| Published file | SHA-256 |
+| Locally built file | SHA-256 |
 | --- | --- |
-| Player ZIP | `84698a9d90f6240802988636fa12b5d1d3554a4a79376a5f3ac6bdc7dee8783c` |
-| Extracted recorder EXE | `bc3914a8775ef9ff234afbfc30e4519c0bc4a14873242023e4343bf43570903b` |
+| Player ZIP | `4d3db0c906c9c39bd9b9da642d00bdf58c98f2246d2fe8995607a3db053cef63` |
+| Extracted recorder EXE | `d46e77636f5be6ef35c3c7b23f825b588c55c1d08363e942b68b59116127905d` |
 
 These hashes identify the distributed files. They do not establish that a binary was built from a particular source tree. Independent reviewers can build and run their own copy. 
 
@@ -60,4 +68,4 @@ python .\package.py .\dist
 
 The build checks the SHA-256 of the bundled Intel PresentMon helper before embedding it. See [PresentMon-LICENSE.txt](PresentMon-LICENSE.txt). The helper is a third-party binary. Its source is outside this repository.
 
-The expected offline results are 116 recorder checks, 113 shortcut checks and 10 Python tests. No private replays are required. Version 1.5.0 adds a separate Zeal checkbox and detects the player’s +25% boost from the combat log.
+The expected offline results are 116 recorder checks, 127 shortcut checks, 113 ground timing checks and 21 Python tests. No private replays are required. French key legends were tested with synthetic examples. No live raid validation is included.

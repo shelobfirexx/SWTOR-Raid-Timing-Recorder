@@ -202,7 +202,7 @@ sealed class RaidLogs:IDisposable {
   if(r<=l+1 || l<0)return;
   string skill=a[3].Substring(l+1,r-l-1);if(!skill.All(char.IsDigit))return;
   string stamp=EventTime(line,seen).UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ",Csv.Inv);
-  if(self&&buttons!=null)buttons.Observe(p.part,id,EventTime(line,seen).UtcDateTime,p.lines,"ability",skill,a[3].Substring(0,l).Trim());
+  if(self&&buttons!=null)buttons.Observe(p.part,id,EventTime(line,seen).UtcDateTime,p.lines,"ability",skill,a[3].Substring(0,l).Trim(),seen.UtcDateTime);
   Events++;anchors.WriteLine(stamp+","+line.Substring(1,12)+","+q+","+p.part+","+p.lines+","+id+","+skill+","+(p.uid==""?"":self?"1":"0"));
  }
  void Consume(Part p,Clock c){

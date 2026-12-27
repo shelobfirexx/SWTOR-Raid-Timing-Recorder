@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -66,10 +66,15 @@ sealed class RaidLogs:IDisposable {
  static readonly Regex rowPattern=new Regex(@"^\[\d\d:\d\d:\d\d\.\d\d\d\] \[");
  readonly Dictionary<string,Part> active=new Dictionary<string,Part>(StringComparer.OrdinalIgnoreCase);
  readonly HashSet<string> known=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
- StreamWriter batches,anchors,who;
+ StreamWriter batches,anchors,who,zeal;
+ public int ZealApplies,ZealRemoves;
+ const string PlayerBoost="4218388029112598";
  static Encoding strict=new UTF8Encoding(false,true);
  class Part {
   public string path,part,uid="",name="",actorPrefix="";
+  // Scope identity to this file and its local owner. No cross-character carryover.
+  public string discipline="";
+  public bool awaitingDiscipline;
   public long pos,lines;
   public bool skip;
   public FileStream dest;
@@ -88,6 +93,7 @@ sealed class RaidLogs:IDisposable {
    batches=Csv.Open(dir,"batches.csv","seen_local,qpc,part,source_begin_byte,source_end_byte,first_saved_line,lines,last_log_time,skipped,read_ms");
    anchors=Csv.Open(dir,"activations.csv","event_utc,log_local,qpc_seen,part,line,actor_id,ability_id,self");
    who=Csv.Open(dir,"characters.csv","seen_local,qpc,part,actor_id,character,kind,detail");
+   zeal=Csv.Open(dir,"zeal_procs.csv","event_utc,log_local,qpc_seen,part,line,actor_id,effect_id,event");
    Discover(true);
   }catch{Dispose();throw;}
  }
@@ -133,13 +139,46 @@ sealed class RaidLogs:IDisposable {
   string id=Field(a).Substring(i+1);return id.Length>0&&id.All(char.IsDigit)?id:"";
  }
  static readonly string[] sep={"] ["};
+ // The client repeats DisciplineChanged after EnterCombat, even on a new
+ // batch or timestamp. Compare class and discipline IDs, ignoring localized
+ // names and item rating. Unknown/malformed changes fail closed.
+ static readonly Regex disciplineIds=new Regex(@"\{836045448953665\}:\s*[^{}\]]+\{([0-9]+)\}\s*/\s*[^{}\]]+\{([0-9]+)\}\s*\]");
+ static string ContextEvent(Part p,string e){
+  if(e.Contains("{836045448945489}")){p.awaitingDiscipline=true;return "enter";}
+  if(e.Contains("{836045448945490}")){p.awaitingDiscipline=false;return "exit";}
+  if(e.Contains("{836045448953664}")){p.awaitingDiscipline=false;p.discipline="";return "reset";}
+  var match=disciplineIds.Match(e);
+  string next=match.Success?match.Groups[1].Value+"/"+match.Groups[2].Value:"";
+  // A session started in an existing instance may have no earlier spec.
+  // A first declaration at pull start establishes it but never opens combat.
+  bool repeat=next!=""&&(p.discipline==next||(p.discipline==""&&p.awaitingDiscipline));
+  p.discipline=next;
+  p.awaitingDiscipline=false;
+  return repeat?null:"reset";
+ }
  static DateTimeOffset EventTime(string line,DateTimeOffset observed){
   long ms=int.Parse(line.Substring(1,2))*3600000+int.Parse(line.Substring(4,2))*60000+int.Parse(line.Substring(7,2))*1000+int.Parse(line.Substring(10,3));
   var t=new DateTimeOffset(observed.Date,observed.Offset).AddMilliseconds(ms);
   if((observed-t).TotalHours>12)t=t.AddDays(1);else if((observed-t).TotalHours < -12)t=t.AddDays(-1);
   return t;
  }
+ // Use the recipient, not the source. The companion has a separate effect ID.
+ void IndexZeal(Part p,string line,long q,DateTimeOffset seen){
+  string[] a=line.Split(sep,5,StringSplitOptions.None);
+  if(a.Length!=5||p.uid=="")return;
+  string target=Id(a[2]=="="?a[1]:a[2]);
+  if(target!=p.uid)return;
+  string effect=a[4].Split(']')[0].TrimEnd();
+  if(!effect.EndsWith("{"+PlayerBoost+"}",StringComparison.Ordinal))return;
+  bool apply=effect.Contains("{836045448945477}");
+  if(!apply&&!effect.Contains("{836045448945478}"))return;
+  string stamp=EventTime(line,seen).UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ",Csv.Inv);
+  zeal.WriteLine(stamp+","+line.Substring(1,12)+","+q+","+p.part+","+p.lines+","+target+","+PlayerBoost+","+(apply?"apply":"remove"));
+  zeal.Flush();
+  if(apply)ZealApplies++;else ZealRemoves++;
+ }
  void Parse(Part p,string line,Clock c,long q,DateTimeOffset seen){
+  if(line.Contains("{"+PlayerBoost+"}"))IndexZeal(p,line,q,seen);
   if(line.Length<20||line[16]!='@')return;
   if(buttons!=null&&p.uid!=""&&string.CompareOrdinal(line,15,p.actorPrefix,0,p.actorPrefix.Length)==0){
    buttons.Heartbeat(p.part,EventTime(line,seen).UtcDateTime,seen.UtcDateTime);
@@ -151,13 +190,14 @@ sealed class RaidLogs:IDisposable {
   string id=Id(a[1]);if(id=="")return;
   string e=a[4];bool self=id==p.uid;
   if(self && buttons!=null && (e.Contains("{836045448945489}")||e.Contains("{836045448945490}")||e.Contains("{836045448953665}")||e.Contains("{836045448953664}"))){
-   string kind=e.Contains("{836045448945489}")?"enter":e.Contains("{836045448945490}")?"exit":"reset";
-   buttons.Observe(p.part,id,EventTime(line,seen).UtcDateTime,p.lines,kind,"","");
+   string kind=ContextEvent(p,e);
+   if(kind!=null)buttons.Observe(p.part,id,EventTime(line,seen).UtcDateTime,p.lines,kind,"","");
   }
   if(self && (e.Contains("{836045448953665}") || e.Contains("{836045448953664}"))){
    who.WriteLine(c.Mark(q)+","+p.part+","+id+","+Csv.Cell(p.name)+",change,"+Csv.Cell(e.Split(']')[0]));return;
   }
   if(!e.Contains("{836045448945479}"))return;
+  if(self)p.awaitingDiscipline=false;
   int l=a[3].LastIndexOf('{'),r=a[3].LastIndexOf('}');
   if(r<=l+1 || l<0)return;
   string skill=a[3].Substring(l+1,r-l-1);if(!skill.All(char.IsDigit))return;
@@ -225,6 +265,6 @@ sealed class RaidLogs:IDisposable {
  public void Dispose(){
   finalFragments=Fragments;
   foreach(Part p in active.Values){if(p.dest!=null)p.dest.Dispose();p.tail.Dispose();}
-  foreach(var w in new[]{batches,anchors,who})if(w!=null)w.Dispose();
+  foreach(var w in new[]{batches,anchors,who,zeal})if(w!=null)w.Dispose();
  }
 }

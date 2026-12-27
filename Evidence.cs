@@ -21,7 +21,7 @@ static class Evidence {
   public string reason="too_few_observations";
  }
  static string Stamp(DateTime t){return t.ToString("yyyy-MM-ddTHH:mm:ss.ffffffZ",Csv.Inv);}
- static string Slot(int i){return i<0?"":"B"+(i+1).ToString("D2");}
+ internal static string Slot(int i){return i<0?"":"B"+(i+1).ToString("D2",Csv.Inv);}
  static int Width(Fight f){return (f.queue<0?1000:f.queue)+250;}
  static Row[] Build(IEnumerable<Fight> group){
   var rows=new List<Row>();
@@ -99,7 +99,7 @@ static class Evidence {
    src.review.Add("Setup "+test[0].f.setup+"   /   "+test[0].f.part.Substring(0,Math.Min(3,test[0].f.part.Length))+"   /   "+(fold==0?"First":"Second")+" half");
    foreach(var r in test.GroupBy(x=>x.a.skill).Select(g=>g.First()).OrderBy(x=>x.a.name)){
     Map m=fits[r.a.skill];
-    src.review.Add("  "+r.a.name+"    →    "+(m.slot<0?"Unknown":src.buttons[m.slot].ToString().Split(new[]{"    /    "},StringSplitOptions.None)[0]+"  ["+Slot(m.slot)+"]")+"   ("+m.reason.Replace('_',' ')+")");
+    src.review.Add("  "+r.a.name+"    →    "+(m.slot<0?"Unknown":src.buttons[m.slot].Shortcut+"  ["+Slot(m.slot)+"]")+"   ("+m.reason.Replace('_',' ')+")");
     if(m.reason=="inferred")src.Inferred++;
     if(m.reason=="player_label")src.Known++;
     map.WriteLine(Key(r)+","+Csv.Cell(r.a.name)+","+fold+","+Slot(m.slot)+","+m.reason+","+m.n+","+m.hit+","+m.others+","+m.otherHit+","+Csv.Num(m.separation)+","+Csv.Num(m.margin));

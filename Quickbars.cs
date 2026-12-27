@@ -39,7 +39,8 @@ sealed class Bind {
   if(k>=96)return "Num "+(k-96);
   return ((char)k).ToString();
  }
- public override string ToString(){return (Mask==0?"":Mod[Mask]+" + ")+Label(Key)+(ability==""?"":"    /    "+ability);}
+ public string Shortcut {get{return (Mask==0?"":Mod[Mask]+" + ")+Label(Key);}}
+ public override string ToString(){return Shortcut+(ability==""?"":"    /    "+ability);}
  public static Bind[] Parse(Stream xml,out int skipped){
   skipped=0;var set=new SortedSet<int>();
   var cfg=new XmlReaderSettings{DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null,MaxCharactersInDocument=512000};

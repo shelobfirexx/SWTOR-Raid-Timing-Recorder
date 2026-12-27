@@ -79,6 +79,14 @@ static class InputChecks {
   m.Observe("p","1",start.AddMilliseconds(50),3,"exit","","");
   Test(!m.Step(Fake(start.AddSeconds(10)),ok,forbidden),"exit");
   string d=Dir(root,"shortcut-confirmed");m.Export(d);
+  var map=new ButtonMap("Raid-20261226-120000-Test-aabbcc",m.buttons);
+  string firstId=File.ReadLines(Path.Combine(d,"presses.csv")).Skip(1).First().Split(',')[2];
+  Test(m.Matched==0&&map.Count==3,"no recognised abilities required to show shortcut list");
+  Test(map.Shortcut(int.Parse(firstId.Substring(1))-1)=="Shift + 1","actual first exported button ID matches private list");
+  Test(Enumerable.Range(0,map.Count).Any(i=>map.Shortcut(i)=="Mouse 5"),"mouse label available");
+  // Even a protected local list accidentally placed in the session directory
+  // must remain outside the allowlist for both normal and recovery exports.
+  map.Save(d);
   Test(m.Saved==3,"late exit trims unconfirmed tail");
   File.WriteAllText(Path.Combine(d,"mybindings.xml"),xml);
   using(var a=ZipFile.OpenRead(Archive.Save(d,root))){
@@ -101,6 +109,7 @@ static class InputChecks {
    File.AppendAllText(p,enter.Replace("14:00:00.000","14:00:01.000").Replace("EnterCombat","ExitCombat").Replace("945489","945490"));
    read.Poll(Fake(start),false);Test(!sp.Step(Fake(start.AddSeconds(2)),ok,forbidden),"exit event closes gate");
   }
+  PullBoundaries(root);
   var stopped=new CombatInput(new[]{new Bind(392)},()=>true,()=>start);
   stopped.ProcessId(123);stopped.Observe("p","1",start,1,"enter","","");Test(!stopped.Step(Fake(start),ok,forbidden),"stop");
   foreach(bool letters in new[]{false,true})foreach(bool bulk in new[]{false,true})foreach(bool tied in new[]{false,true}){
@@ -136,6 +145,57 @@ static class InputChecks {
   var after=Dir(root,"post");late.Export(after);
   Test(late.Saved==1&&late.Matched==0&&File.ReadAllLines(Path.Combine(after,"press_evidence.csv")).Last().Contains("no_match_observed"),"post-activation shortcut never credited");
   Console.WriteLine("Shortcut checks passed: "+n);
+ }
+ // Offline combat state regression. Only artificial shortcut states are supplied.
+ static void PullBoundaries(string root){
+  var dir=Dir(root,"boundaries");var log=Dir(root,"boundary-log");
+  var file=Path.Combine(log,"combat_2026-12-23_13_58_00_919191.txt");
+  var input=Input(new Bind(392));
+  string who=" [@Owner#123|(1,2,3)] [] [] [";
+  string enter="[14:00:00.000]"+who+"Event {836045448945472}: EnterCombat {836045448945489}]\r\n";
+  string exit=enter.Replace("14:00:00.000","14:00:01.000").Replace("EnterCombat","ExitCombat").Replace("945489","945490");
+  string area="[14:00:00.000]"+who+"AreaEntered {836045448953664}: Area {156}]\r\n";
+  string spec="[14:00:00.000]"+who+"DisciplineChanged {836045448953665}: Sorcerer {16141067119934185414}/Corruption {2031339142381587}] (343)\r\n";
+  string action="[14:00:00.123] [@Owner#123|(1,2,3)] [=] [Skill {7123}] [Event {836045448945472}: AbilityActivate {836045448945479}]\r\n";
+  File.WriteAllText(file,area);
+  DateTime epoch=DateTime.SpecifyKind(start,DateTimeKind.Local).ToUniversalTime();
+  using(var parser=new RaidLogs(log,dir)){
+   parser.buttons=input;
+   Action<string> send=lines=>{
+    File.AppendAllText(file,lines);
+    parser.Poll(new Clock{q=Clock.Now,utc=epoch.AddMilliseconds(150)},false);
+   };
+   send(enter+spec+action);
+   Test(input.fights.Single().acts.Count==1,"first discipline during pull establishes identity");
+   Func<int,bool> yes=id=>true;
+   Func<int,bool> never=k=>{throw new Exception("unexpected sampling");};
+   for(int j=0;j<15;j++){
+    var stamp=epoch.AddMilliseconds(160+j*4);
+    var clock=new Clock{utc=stamp,q=Stopwatch.Frequency+(long)(j*.004*Stopwatch.Frequency)};
+    Test(input.Step(clock,yes,k=>k==49&&j>=4&&j<10),"synthetic coverage across pull header");
+   }
+   send(exit+spec);
+   Test(!input.Step(Fake(epoch.AddSeconds(1)),yes,never),"repeat does not reopen combat");
+   send(enter);send(spec.Replace("00.000","00.014").Replace("(343)","(344)")+action);
+   Test(input.fights.Last().acts.Count==1,"repeat across log batches, rating and timestamp changes");
+   send(spec.Replace("Owner#123","Other#456").Replace("1587}","1591}")+action);
+   Test(input.fights.Last().acts.Count==2,"another actor cannot invalidate owner");
+   send(spec.Replace("1587}","1591}")+action);
+   Test(input.fights.Last().acts.Count==2&&!input.Step(Fake(epoch),yes,never),"changed discipline closes combat");
+   send(enter+area+action);
+   Test(input.fights.Last().acts.Count==0&&!input.Step(Fake(epoch),yes,never),"area transition closes combat");
+   send(enter+spec.Replace(" {2031339142381587}","")+action);
+   Test(input.fights.Last().acts.Count==0&&!input.Step(Fake(epoch),yes,never),"malformed discipline fails closed");
+   send(spec+enter+spec.Replace("85414}","85415}")+action);
+   Test(input.fights.Last().acts.Count==0,"changed class closes combat");
+   send(spec+enter+spec);
+   input.Pause(true);send(spec);
+   Test(!input.Step(Fake(epoch),yes,never)&&input.Paused,"repeat cannot override pause");
+   input.Pause(false);send(exit);
+   Test(!input.Step(Fake(epoch.AddSeconds(1)),yes,never),"exit remains closed");
+  }
+  input.Export(dir);
+  Test(input.Saved==1&&File.ReadAllLines(Path.Combine(dir,"coverage.csv")).Length==2,"one synthetic press and one interval exported");
  }
  // Optional private replay. Real historical down/up and log timestamps, simulated
  // visibility every 200 ms plus a chosen logging delay, or use the original log-growth

@@ -1,28 +1,40 @@
-# SWTOR Raid Timing 1.4.2 • Raid leader notes
+# SWTOR Raid Timing 1.5.0 • Raid leader notes
 
 Give each consenting participant the **player ZIP**. The recorder has a different name and folder from the Rapid Shots recorder. Run just one recorder per PC. A shared raid label is optional. Players can use their own alacrity and queue settings. Ask them to record from just before the first pull to about ten seconds after the last combat. There is no countdown or need to start simultaneously.
 
 ## Suggested message for the raid
 
-**SWTOR Raid Timing Recorder 1.4.2 | Volunteers wanted**
+**SWTOR Raid Timing Recorder v1.5.0 | Volunteers wanted**
 
-I'm comparing the same raid from several PCs to improve how SWTORSim models Alacrity and the GCD. This helps us investigate whether longer gaps between abilities line up with network delays, frame drops or changes seen by the whole group. Participation is optional.
+I'm comparing the same fights across several PCs to improve how SWTORSim models Alacrity and the GCD. This helps us see whether longer gaps between abilities coincide with network delays, frame drops or timing changes across the raid.
 
 **What it records**
-You enter your character name or alias, Alacrity rating, level and queue setting. It records timestamps, game focus and available network timing. Combat logs and frame times are on by default. Logs can identify you and other players even if you use an alias.
+Enter your alias, Alacrity rating, level and queue. Tick Zeal if the +5% perk applies. Your +25% procs are detected from the combat log. It records timestamps, game focus and network timing when available. Combat logs and frame times are on by default. Logs can identify you and other players even if you use an alias.
 
 **Optional combat shortcuts • off by default**
-Choose a preset for your combat buttons, including letters. XML import is optional. Remove any non-combat shortcuts and approve the list once per session. When you stop, the recorder compares those presses with your combat log to estimate which abilities they triggered. No ability names or individual keybinds to enter.
+Choose a preset or use **Find XML** to locate your exported SWTOR keybindings. Remove non-combat buttons and approve the list once per session. After the raid, the recorder compares press times with your combat log to infer likely ability matches.
 
-Sampling requires SWTOR in front and recent combat events. **Pause before typing in game and resume afterwards.** Enter and / can pause sampling, but some ways of opening chat are missed. Selected buttons can register while typing.
+Sampling requires SWTOR in the foreground and recent combat events. **Pause before typing in game and resume afterwards.** Enter and / can pause sampling, but other ways of opening chat may go undetected.
 
-The ZIP uses random button IDs. Non-letter presses can be shared even without a match. Raw letter presses stay out of the ZIP, but matched timings can reveal when they occurred. Ability matches are estimates. A press can't prove server acceptance, and a missing press can't prove late input.
+The ZIP uses random button IDs. It can include unmatched non-letter presses. Raw letter presses are excluded, though matched timings can reveal when they occurred. A press can't prove server acceptance, and a missing press can't prove late input.
 
-The recorder doesn't inspect gear, read game memory, save chat text, automate gameplay or upload anything. Your XML stays local.
+The recorder doesn't inspect gear, read game memory, save chat text, automate gameplay or upload anything.
 
-**To help**, read START HERE in the Windows ZIP. The app is unsigned. Start before the first pull, wait about 10 seconds after the last fight, then stop. Review the matches and ZIP before sending me just the session ZIP privately. You're welcome to participate with shortcuts off.
+**How to help**
+Read START HERE in the Windows ZIP. The app is unsigned. Enable SWTOR combat logging and start recording before the first pull. Wait 10 seconds after the last fight, then click **Stop & create ZIP**. Review the ZIP and send it to me privately. It includes the combat log if enabled. You can help with shortcuts off.
 
-## Automatic matching in 1.4.2
+**Source code and releases**
+https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder
+
+## Zeal in 1.5.0
+
+The unchecked default records 0. Tick the box only when the +5% passive applies, then use Update setup if eligibility changes. The checkbox never changes the gear rating or gates proc capture. It does not detect difficulty. Leave it off in Master Mode operations and PvP.
+
+With combat logs enabled, zeal_procs.csv records applications and removals of player effect 4218388029112598 targeting the identified owner of each log part. Other players and companion effect 4218388029112610 are excluded from the index. See [Zeal effect data](https://swtor.jedipedia.net/en/abl/zeal-set-bonus). The live count is cumulative. Use event_utc, part and line to compare these events to local activations. Keep incomplete windows flagged if either boundary is missing. A recording started mid-boost can have only a removal. No duration is assumed.
+
+compare_raid.py exports the events by archive in zeal_procs.csv and adds zeal_5pct to setups.csv. Older archives have a blank checkbox field. Timestamps remain in the originating observer's UTC clock. Use coverage and offsets before comparing observers.
+
+## Automatic matching in 1.5.0
 
 Manual key entry and ability labels have been removed from the player interface. Choose letter presets and the relevant modifiers, or optionally import SWTOR XML. Each preset adds only the displayed group. Review the combined list before session consent. Check modifiers and remove non-combat buttons before confirming. There is no distinct-letter limit for supported imported quickbar bindings. Pause before chat, including mouse-opened chat. An accidental press can still affect a match.
 
@@ -67,7 +79,7 @@ Run `python check_ready.py Raid-....zip deadlines.csv evidence.csv` with Python 
 
 The recorder checks the Windows Documents location, then local Documents and OneDrive Documents for the account running it. The first matching folder with a combat log wins. An existing empty CombatLogs folder also works if there are no matches. It does not search other profiles. A stale log can give a Found indication. Confirm that counts rise after an ability. Use Choose log folder before recording to select a different folder. The choice expires when the app closes. Log in with the same Windows account as SWTOR. If Windows requests a different administrator account, stay in standard mode and check which streams are available.
 
-Stop sets an event-time cutoff. During finalisation the app allows five seconds for late lines from the tracked logs. A row with a game timestamp after Stop is excluded during that wait. An incomplete line or a later flush may still be missed. Leave ten seconds after combat before pressing Stop. The summary identifies recovered rows and incomplete fragments. Use its final counts and activations.csv for coverage. The last timeline sample can precede a recovered row. Batches record observed file growth, so a final byte range can include data excluded from the saved rows. The setup and network formats are unchanged.
+Stop sets an event-time cutoff. During finalisation the app allows five seconds for late lines from the tracked logs. A row with a game timestamp after Stop is excluded during that wait. An incomplete line or a later flush may still be missed. Leave ten seconds after combat before pressing Stop. The summary identifies recovered rows and incomplete fragments. Use its final counts and activations.csv for coverage. The last timeline sample can precede a recovered row. Batches record observed file growth, so a final byte range can include data excluded from the saved rows. The network format is unchanged.
 
 ## Finding a saved ZIP
 
@@ -96,7 +108,8 @@ A directory search uses Raid-*.zip in filename order. Passing individual paths l
 | File | Meaning |
 |---|---|
 | SUMMARY.txt | Session counts, permissions and coverage warnings. Recovery may lack this file. |
-| setup.csv | Player label, raid label, optional discipline, level, manually entered rating and queue in ms. Unknown queue is blank. Zero is explicit. Each change is timestamped at the click. |
+| zeal_procs.csv | Local player +25% application and removal events with source line references. Only with log capture. |
+| setup.csv | Zeal checkbox (zeal_5pct, 1 or 0). Player label, raid label, optional discipline, level, manually entered rating and queue in ms. Unknown queue is blank. Zero is explicit. Each change is timestamped at the click. |
 | timeline.csv | About five samples per second. Local time with offset, UTC, Windows performance counter (QPC), frequency, game segment, foreground flag, poll gap, wall-clock movement relative to QPC and running counts. Zero segment means no game process. |
 | game-NN/network.csv | Windows TCP path estimates on established connections owned by swtor.exe. Fresh rows require a rise in RTT sample count. sample_ms is the last available RTT, interval_mean_ms uses the sum and count changes. jitter_ms is the absolute change in consecutive fresh last-RTT values on that flow, omitted after long gaps. Windows RTT variation, smoothed RTT and retransmission deltas are separate. Rows without a new sample are preserved. |
 | game-NN/frames.csv and clock.csv | PresentMon 2.6.1 per-present QPC and interval with numbered swap chains. Periodic clock samples and cumulative frame counts. A present is not a simulation update. |
@@ -107,11 +120,31 @@ A directory search uses Raid-*.zip in filename order. Passing individual paths l
 
 Game log event UTC assumes the log uses the local clock. The date nearest each observation is used, accounting for midnight. Compare QPC only within one machine. Reconstruct clock changes from timeline.csv before attributing timing shifts to the server. Timestamps on TCP polls, frame presents and log growth have different meanings. Do not subtract half the RTT from every combat event.
 
-The only alacrity value recorded is the rating each player enters. The Saved rating row updates when that entry has been written to disk. Changes to a text field take effect when the player clicks Update setup. For cross-checks after the raid, use the original effect and discipline events in the included log slices. The optional comparison tool reads the manual rating column across these releases.
+The manual gear rating remains separate from the Zeal checkbox and the observed +25% events. The Saved rating row updates when that entry has been written to disk. Changes to a text field take effect when the player clicks Update setup. For cross-checks after the raid, use the original effect and discipline events in the included log slices. The optional comparison tool reads the manual rating column across these releases.
 
 ## Build and test
 
 Windows x64 with .NET Framework 4.8 is the intended target. The WinForms app bundles the existing Intel PresentMon helper and licence. The executable is unsigned. No external download is performed. From PowerShell in the source folder run `./build.ps1` then `./Checks.exe`. The build checks the helper hash. The offline checks simulate input files, saved setups and capture counters in a new test directory. They do not launch the game or monitor real connections. Optional replay arguments are the original local Landing Party text file, 1336089.zip, and a previous raid combat file. Use private folders for any replays.
+
+## Private verification in 1.5.0
+
+After Stop & create ZIP, each player can open My button IDs, check the session name against the ZIP and search for the predicted ID. The list includes all approved shortcuts, including those with no presses or ability matches. It reflects the keys the mouse or keyboard sends to Windows. A remapped mouse button may therefore appear as a number. The list does not establish that a particular press activated an ability. Report corrections by anonymous ID and ability, keeping the physical shortcuts private.
+
+The player can choose Save on this PC before closing or starting another run. It uses Windows data protection for the current account. Only the static shortcut order is saved, outside the shared folder. The session name is visible in the filename. Prior recordings cannot be relabelled using a subsequent session. The ZIP schema and analysis are unchanged. A recovered ZIP never contains the private file.
+
+Offline checks cover zero inferred matches, matching the first exported ID to its labelled shortcut, modifiers and mouse keys, ID search, local save and reload, session isolation, and exclusion from shared ZIPs.
+
+## Validation for 1.5.0
+
+116 recorder checks including button IDs, 113 shortcut checks and 10 Python tests passed. An offline replay excluded two boosts belonging to a different player. Replaying with that player assigned as the log owner detected both applications and both removals. No live raid test of this release has been performed.
+
+## Validation for 1.4.3
+
+SWTOR repeats the current discipline when combat starts. Previously the recorder treated this as a spec change and closed the new fight immediately. Version 1.4.3 compares class and discipline IDs within the local character's log. A repeated report leaves combat unchanged, even across log batches. An initial declaration can establish the spec at entry. Changes, invalid declarations, area transitions and exits still close the active context. A discipline report by itself cannot open combat or resume paused sampling.
+
+The offline replay kept all 571 and 1,586 in-combat owner actions in their respective fight records across two pilot exports. These are 40 observed starts covering 26 distinct encounters. The pilot files contained no presses. A synthetic test checked input coverage and export separately. The live test is still outstanding. Before relying on a new run, check that the count rises during a short pull and that SUMMARY.txt reports shortcut coverage. Neither a zero count nor missing coverage implies late input.
+
+With the source build, run `Checks.exe --pilot path-to-private-zip` to replay a complete, single-file pilot with batches and a single identified owner. The test reconstructs anonymised combat events, uses simulated focus and supplies no real button states. It does not recover original input, prove capture rate or identify physical keys. No private archives are included.
 
 ## Validation for 1.4.2
 

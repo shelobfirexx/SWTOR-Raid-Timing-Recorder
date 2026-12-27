@@ -1,4 +1,4 @@
-SWTOR RAID TIMING  1.4.2   |   WINDOWS x64
+SWTOR RAID TIMING  1.5.0   |   WINDOWS x64
 WHAT THIS RECORDS AND WHY
 
 We're studying how alacrity affects the time between abilities so SWTORSim
@@ -8,7 +8,8 @@ Taking part is optional. Nothing is uploaded automatically.
 
 ALWAYS RECORDED FROM START TO STOP
 
-* Your character name or alias, alacrity rating, level, queue setting and
+* Your character name or alias, alacrity rating, level, queue setting,
+  Zeal guild perk selection and
   any discipline, raid label or setup changes you enter. These are
   details you provide. The recorder does not inspect gear, read your full
   stat distribution or estimate live alacrity.
@@ -25,6 +26,7 @@ YOU CHOOSE WHAT ELSE TO INCLUDE
   written during the session so we can compare ability activations across
   players. It includes character names, IDs, positions, actions and
   effects for you and other visible players. An alias does not hide them.
+  It also indexes your +25% Zeal boost applications and removals.
 * Frame times (on by default). Records the intervals between SWTOR frames
   so we can check whether a local slowdown coincides with a timing change.
 * Combat shortcuts (OFF by default). One approval covers all shortcuts
@@ -38,6 +40,10 @@ YOU CHOOSE WHAT ELSE TO INCLUDE
   stay out of the ZIP. Counts and offsets for matches can reveal when
   matched letters were pressed. A press cannot prove server acceptance.
   A missing press cannot prove late input.
+* My button IDs shows the approved shortcut for every button ID, even
+  when there are no matches. The list stays in memory unless you choose
+  Save on this PC. A saved list is protected by your Windows account.
+  Neither the list nor its key names go into the session ZIP.
 
 WHAT IT DOES NOT RECORD
 
@@ -67,11 +73,17 @@ BEFORE THE FIRST PULL
 
 3. Enter your character name or a unique alias. Enter Alacrity as the whole number from the character sheet under Details. For example, enter 2157 or 2,157. Don't enter a percentage. Check your level and choose your usual Ability Action Queue Window in seconds. Leave Unknown if unsure. Discipline and raid label are optional.
 
+ZEAL GUILD PERK. Tick Zeal guild perk (+5% Alacrity) only when the passive bonus applies to you. Leave it off for Master Mode operations or PvP. Keep your rating exactly as shown under Details. If the bonus changes, click Update setup between pulls.
+
+With combat log capture on, the recorder counts your +25% Zeal boosts automatically, even when the checkbox is off. Saved rating shows the recorded setting and number of boosts observed so far. The ZIP includes application and removal times in zeal_procs.csv. A missing event does not prove the buff was absent. No shortcut recording is needed.
+
 4. Check Combat log. Found means a log file exists. Hover for the full path or use Open log folder. To use another folder, select Choose log folder and pick the folder containing your current combat_*.txt file. The choice lasts until the app closes.
 
 5. Leave both capture boxes checked if you agree to share your combat log and frame timings.
 
 OPTIONAL COMBAT BUTTONS
+
+Version 1.4.3 fixes a problem that stopped shortcut timing when the game repeated your discipline at the start of combat. Earlier recordings with no input coverage cannot be repaired.
 
 Leave Combat shortcuts off to participate without sharing button timings. To opt in, enable Combat log and open Combat shortcuts before Start. The recorder automatically compares repeated button presses with ability activations when you stop. You never enter keybinds or ability names.
 
@@ -91,9 +103,25 @@ DURING THE RAID
 
 The app samples selected buttons only with SWTOR in front after your own combat starts appearing in the log. Log delays can miss the opener. Check for a rising count during a longer pull. Pause shortcuts using the recorder or tray menu before typing, opening chat with the mouse, or entering private information. During active sampling, Enter and / also pause as a precaution. They are never saved. This cannot detect every way to open chat. Use Resume shortcuts explicitly. The rest of the recording continues while paused.
 
-Minimise to the tray. Double-click the tray icon to reopen. If you change gear, spec or queue, correct your details and click Update setup between pulls. Start a new recording after changing character or remapping any buttons. This adds a timestamped entry. Saved rating confirms the last number written to disk. You can leave the recorder running when moving between areas.
+Minimise to the tray. Double-click the tray icon to reopen. If you change gear, spec, Zeal or queue, correct your details and click Update setup between pulls. Start a new recording after changing character or remapping any buttons. This adds a timestamped entry. Saved rating confirms the last number written to disk. You can leave the recorder running when moving between areas.
 
 AFTER THE RAID
+
+To verify predictions, use Stop & create ZIP, then My button IDs. Match
+the session name to the ZIP and search for a label such as B23. The list
+shows every shortcut you approved, including shortcuts you never used.
+Review matches is separate and only shows estimates for abilities.
+
+Button IDs are random for every recording. To check the results later,
+choose Save on this PC before closing the recorder or starting again.
+Return to My button IDs and select the matching session. Delete saved
+copy removes that private file. The latest list stays in memory until
+you start a new run or exit. Previous versions did not save these lists.
+
+Private lists contain the approved shortcut layout in button order.
+They contain no individual press times or ability history. The filename
+identifies the session. Keep the file and any screenshots private.
+Location    %LOCALAPPDATA%\SWTOR Raid Timing\Private button IDs
 
 Wait about 10 seconds after combat ends for the log to catch up. Click Stop & create ZIP. Keep the app open. It allows up to five seconds for delayed combat rows timestamped at or before Stop, then creates the ZIP. It opens the folder and selects the new Raid-...zip. If enabled, click Review matches before closing or starting again. This private view shows the inferred shortcuts for each half. Tell the organiser which ability matches to ignore. Review SUMMARY.txt and the contents before sending that single ZIP privately to the raid organiser. No separate combat file is needed if the session includes the relevant log rows.
 
@@ -101,7 +129,9 @@ Shortcut timing files are produced at Stop. A crash can lose them. If the app or
 
 TROUBLESHOOTING
 
-* ZIP ready with a coverage warning? Open SUMMARY.txt to see which data was missing. A session with no activations or no shortcut presses can still be saved. Missing presses do not establish late input.
+* Checking shortcuts? During a short fight, use several approved abilities and keep the game in front. After combat, check the recorder's count. It should be above zero. If it stays at zero, check your button selection, combat logging and pause status before another pull.
+
+* ZIP ready with a coverage warning? Open SUMMARY.txt. If you opted in, "With shortcut coverage" counts fights with at least one recorded sampling interval. A zero means there is no usable coverage. A positive count does not guarantee coverage of every press. The combat log remains useful either way.
 
 * ZIP ready but no folder opened? Press Win + R, enter %LOCALAPPDATA%\SWTOR Raid Timing\To share and press Enter. The ZIP is saved before the recorder opens File Explorer.
 * No log rows during combat? Check combat logging and use Open log folder. The recorder follows combat_*.txt under Documents\Star Wars - The Old Republic\CombatLogs for the current Windows user. It also checks local Documents and OneDrive Documents. A log file can be old. If the rows stay at zero after an ability, stop, select Choose log folder and pick the folder with the file that is growing. Start again before the first pull.

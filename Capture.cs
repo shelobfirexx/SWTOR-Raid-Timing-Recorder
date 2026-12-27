@@ -68,7 +68,7 @@ class Capture:IDisposable {
             frames=Open("frames.csv","local_time,qpc,swap_chain,ms_between_presents");
 
             state=Open("clock.csv","local_time,qpc,frequency_hz,connections,frame_rows");
-            diag=Open("diagnostics.txt","SWTOR Raid Timing 1.4.2  |  PresentMon 2.6.1  |  PID "+pid);
+            diag=Open("diagnostics.txt","SWTOR Raid Timing 1.5.0  |  PresentMon 2.6.1  |  PID "+pid);
             diag.AutoFlush=true;
         }catch{Dispose();throw;}
     }

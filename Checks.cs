@@ -18,7 +18,7 @@ class Checks {
   foreach(var s in new[]{"2,157","2157","2 157","2.157"})Check(Setup.ParseRating(s)=="2157","whole rating "+s);
   foreach(var s in new[]{"","9.76","7.14%","2157.0","99999","-1","a","1,2"}){bool fail=false;try{Setup.ParseRating(s);}catch(ArgumentException){fail=true;}Check(fail,"invalid rating "+s);}
   var setup=new Setup{player="Player",tag="Raid / one",disc="Spec",level="85",rating="2157",queue="1000"};
-  Check(setup.Record("start").EndsWith(",85,2157,1000"),"manual rating directly followed by queue");
+  Check(setup.Record("start").EndsWith(",85,2157,1000,0"),"manual rating directly followed by queue");
   Check(Setup.ParseRating("0")=="0","rating zero");
   Check(setup.Record("start").Contains(",85,2157,"),"fields");
   Check(Csv.Cell("=cell").StartsWith("\"'"),"CSV label");
@@ -58,6 +58,28 @@ class Checks {
   string[] anchors=File.ReadAllLines(Path.Combine(run,"activations.csv"));
   var t0=DateTimeOffset.Parse(anchors[1].Split(',')[0]);var t1=DateTimeOffset.Parse(anchors[2].Split(',')[0]);
   Check((t1-t0).TotalMilliseconds==4&&anchors[1].EndsWith(",123,4096,1"),"midnight + self");
+  var zg=NewDir(root,"zeal-source");var zr=NewDir(root,"Raid-zeal");
+  var zp=Path.Combine(zg,Path.GetFileName(path));
+  string startZ="[23:59:59.123] [@Player#123|(1,2,3)] [] [] [AreaEntered {836045448953664}: Area]\r\n";
+  string hitZ="[23:59:59.999] [@Player#123|(1,2,3)] [=] [Zeal {4218388029112320}] [ApplyEffect {836045448945477}: Alacrity Boost {4218388029112598}]\r\n";
+  string endZ=hitZ.Replace("945477","945478").Replace("ApplyEffect","RemoveEffect").Replace("23:59:59.999","00:00:29.999");
+  File.WriteAllText(zp,startZ+hitZ);
+  using(var zlog=new RaidLogs(zg,zr)){
+   File.AppendAllText(zp,hitZ.Replace("#123","#456")+hitZ.Replace("[=]","[@Other#456|x]")+hitZ.Replace("9112598","9112610")+hitZ.Replace("945477","945479")+hitZ.Substring(0,45));
+   zlog.Poll(clock,true);Check(zlog.ZealApplies==0,"ignore pre-start, companion, others and non-apply rows");
+   File.AppendAllText(zp,hitZ.Substring(45).Replace("Alacrity Boost","Bonus"));zlog.Poll(clock,false);
+   Check(zlog.ZealApplies==1,"localised partial proc without shortcut consent");
+   File.AppendAllText(zp,endZ.Replace("[=]","[@Player#123|x]"));zlog.Poll(clock,true);
+   Check(zlog.ZealRemoves==1,"explicit player target");
+   zlog.EndAt(DateTime.UtcNow.AddDays(-2));File.AppendAllText(zp,hitZ);zlog.Poll(clock,false);
+   Check(zlog.ZealApplies==1,"ignore boost beyond stop");
+  }
+  using(var zzp=ZipFile.OpenRead(Archive.Save(zr,root)))
+  using(var srp=new StreamReader(zzp.GetEntry("zeal_procs.csv").Open())){
+   srp.ReadLine();string app=srp.ReadLine(),rem=srp.ReadLine();
+   Check(app.EndsWith(",5,123,4218388029112598,apply")&&rem.EndsWith(",6,123,4218388029112598,remove")&&srp.ReadLine()==null,"export owner events once");
+   Check((DateTimeOffset.Parse(rem.Split(',')[0])-DateTimeOffset.Parse(app.Split(',')[0])).TotalSeconds==30,"boost midnight timestamps");
+  }
   var d=NewDir(run,"game-01");
   File.WriteAllText(Path.Combine(d,"diagnostics.txt"),"do not include");File.WriteAllText(Path.Combine(d,"frames.csv"),"test data");
   var z=Archive.Save(run,root);
@@ -136,9 +158,9 @@ class Checks {
   var startedPath=Path.Combine(input,"combat_"+DateTime.Now.ToString("yyyy-MM-dd_HH_mm_ss",Csv.Inv)+"_123456.txt");
   File.WriteAllText(startedPath,Event(111,"EXAMPLE").Replace("23:59:59.111",DateTime.Now.ToString("HH:mm:ss.fff",Csv.Inv)));
   Check(running.savedRating=="2157","initial manual rating");
-  setup.rating="2101";running.Change(setup);
+  setup.zeal=true;setup.rating="2101";running.Change(setup);
   Check(System.Threading.SpinWait.SpinUntil(()=>running.applied==2,4000),"updated rating");
-  Check(running.savedRating=="2101","saved rating updates after flush");
+  Check(running.savedRating=="2101"&&running.savedZeal,"saved rating updates after flush");
   running.stop=true;noPress.stop=true;
   Check(System.Threading.SpinWait.SpinUntil(()=>running.status=="Finishing combat log",3000),"log-only grace period");
   var edge=running.StopUtc.ToLocalTime();
@@ -154,6 +176,7 @@ class Checks {
    icon.Text=Recorder.TrayText(noPress);
    var summary=r.ReadToEnd();
    Check(icon.Text.Contains("ZIP ready")&&summary.Contains("No combat presses")&&!summary.Contains("No activation events"),"activations without presses");
+   Check(summary.Contains("With shortcut coverage  0")&&summary.Contains("No shortcut coverage."),"no coverage labelled separately from no matching presses");
   }
   using(var zz=ZipFile.OpenRead(running.zip)){
    using(var rr=new StreamReader(zz.Entries.Single(x=>x.FullName.StartsWith("combat/")).Open())){
@@ -189,8 +212,8 @@ class Checks {
     var text=summary.ReadToEnd();Check(!text.Contains("Periodic spans")&&!text.Contains("Estimated percentage"),"manual summary");
    }
    using(var f2=new StreamReader(arc.GetEntry("setup.csv").Open())){
-    Check(f2.ReadLine()=="local_time,qpc,utc,reason,player,raid_tag,discipline,level,alacrity_rating,queue_ms","no inferred rating field");
-    var content=f2.ReadToEnd();Check(content.Contains(",2157,1000")&&content.Contains(",2101,1000"),"both manual setups");
+    Check(f2.ReadLine()=="local_time,qpc,utc,reason,player,raid_tag,discipline,level,alacrity_rating,queue_ms,zeal_5pct","no inferred rating field");
+    var content=f2.ReadToEnd();Check(content.Contains(",2157,1000,0")&&content.Contains(",2101,1000,1"),"both manual setups");
    }
    using(var f2=new StreamReader(arc.GetEntry("activations.csv").Open()))
     Check(f2.ReadToEnd().Contains(",123,4096,"),"last pending log included");
@@ -199,6 +222,7 @@ class Checks {
   setup.rating="0";without.Change(setup);without.stop=true;without.Run();
   Check(without.savedRating=="0","zero explicitly saved without a combat log");
   using(var arc=ZipFile.OpenRead(without.zip)){
+   Check(arc.GetEntry("zeal_procs.csv")==null,"no proc stream when log disabled");
    Check(!arc.Entries.Any(x=>x.FullName.Contains("combat")||x.FullName.Contains("activation")||x.FullName.Contains("characters")),"telemetry-only opt out");
   }
   Console.WriteLine("Offline checks passed: "+n);
@@ -261,9 +285,54 @@ class Checks {
    }
   }
  }
+ static void MapChecks(string root){
+  string name="Raid-20261226-120000-Example-123abc",folder=Path.Combine(root,"private");
+  var all=new[]{new Bind(392,"Example skill"),new Bind(65*8+5),new Bind(96*8+2),new Bind(112*8),new Bind(5*8)}.Concat(Bind.Preset(0,0).Skip(1)).ToArray();
+  var local=new ButtonMap(name,all);
+  Check(local.Shortcut(0)=="1"&&local.Shortcut(1)=="Shift + Ctrl + A"&&local.Shortcut(2)=="Alt + Num 0","button labels with modifiers");
+  Check(local.Shortcut(3)=="F1"&&local.Shortcut(4)=="Mouse 4","function and mouse labels");
+  Check(!Directory.Exists(folder)&&ButtonMap.Saved(folder).Length==0,"memory-only by default");
+  Check(Evidence.Slot(0)=="B01"&&Evidence.Slot(99)=="B100","ID padding");
+  using(var form=new ButtonMapView(local,folder)){
+   var h=form.Handle;foreach(System.Windows.Forms.Control x in form.Controls){h=x.Handle;}
+   form.PerformLayout();
+   var rows=form.Controls.OfType<System.Windows.Forms.ListView>().Single().Items;
+   Check(rows.Count==all.Length&&rows[1].Text=="B02"&&rows[1].SubItems[1].Text=="Shift + Ctrl + A","all shortcut rows, correct order");
+   using(var bmp=new System.Drawing.Bitmap(form.Width,form.Height)){
+    form.DrawToBitmap(bmp,new System.Drawing.Rectangle(0,0,form.Width,form.Height));
+    bmp.Save(Path.Combine(root,"private-view.png"),System.Drawing.Imaging.ImageFormat.Png);
+   }
+   var filter=form.Controls.OfType<System.Windows.Forms.TextBox>().Single();
+   filter.Text="b05";Check(rows.Count==1&&rows[0].SubItems[1].Text=="Mouse 4","search by ID preserves order");
+   filter.Text="mouse";Check(rows.Count==1&&rows[0].Text=="B05","search by shortcut preserves order");
+   Check(!Directory.Exists(folder),"review and search do not write files");
+  }
+  local.Save(folder);
+  Check(ButtonMap.Saved(folder).Single()==name,"explicit save");
+  var saved=ButtonMap.Load(folder,name);
+  Check(saved.Count==all.Length&&Enumerable.Range(0,all.Length).All(i=>local.Shortcut(i)==saved.Shortcut(i)),"saved list matches every row");
+  using(var form=new ButtonMapView(null,folder)){
+   Check(form.Controls.OfType<System.Windows.Forms.ListView>().Single().Items.Count==all.Length,"new view opens protected list");
+  }
+  string second="Raid-20261226-120101-Example-ee3344";
+  var alternate=new ButtonMap(second,all.Reverse().ToArray());alternate.Save(folder);
+  Check(ButtonMap.Load(folder,second).Shortcut(0)==local.Shortcut(all.Length-1),"separate sessions keep their own ID orders");
+  bool invalid=false;
+  try{ButtonMap.Location(folder,"../bad");}catch(InvalidDataException){invalid=true;}
+  Check(invalid,"reject unsafe name");
+  string renamed="Raid-20261226-120202-Example-ff7788";
+  File.Copy(ButtonMap.Location(folder,second),ButtonMap.Location(folder,renamed));
+  bool blocked=false;
+  try{ButtonMap.Load(folder,renamed);}catch(System.Security.Cryptography.CryptographicException){blocked=true;}
+  Check(blocked,"reject protected lists for another session");
+  using(var form=new ButtonMapView(null,folder)){
+   Check(form.Controls.OfType<System.Windows.Forms.ListView>().Single().Items.Count==0,"unreadable session must not show another list");
+  }
+ }
  [STAThread]public static void Main(string[] args){
   CultureInfo.CurrentCulture=new CultureInfo("de-DE");
   var root=NewDir(Directory.GetCurrentDirectory(),"checks-"+Guid.NewGuid().ToString("N").Substring(0,9));
+  if(args.Length==2&&args[0]=="--pilot"){ReplayPulls.Run(args[1],root);return;}
   Console.WriteLine(root);Core(root);InputChecks.TestAll(root);
   if(args.Length==1){
    InputChecks.Replay(root,args[0],-1,false);
@@ -271,6 +340,7 @@ class Checks {
 
   }
   System.Windows.Forms.Application.EnableVisualStyles();
+  MapChecks(root);Console.WriteLine("Button ID checks passed. Total recorder checks including button IDs: "+n);
   using(var preview=new Quickbars(new[]{new Bind(392),new Bind(393),new Bind(392+2)})){
    var h=preview.Handle;foreach(System.Windows.Forms.Control x in preview.Controls){h=x.Handle;}preview.PerformLayout();
    using(var image=new System.Drawing.Bitmap(preview.Width,preview.Height)){

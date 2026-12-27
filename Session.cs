@@ -13,6 +13,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 
 sealed class Setup {
+ public bool zeal;
  public string player,queue,level,rating,disc,tag;
  public static string ParseRating(string value){
   string s=value.Trim();
@@ -22,7 +23,7 @@ sealed class Setup {
  }
  public string Record(string reason){
   var c=new Clock();
-  return c.Mark(c.q)+","+c.utc.ToString("O",Csv.Inv)+","+reason+","+Csv.Cell(player)+","+Csv.Cell(tag)+","+Csv.Cell(disc)+","+level+","+rating+","+queue;
+  return c.Mark(c.q)+","+c.utc.ToString("O",Csv.Inv)+","+reason+","+Csv.Cell(player)+","+Csv.Cell(tag)+","+Csv.Cell(disc)+","+level+","+rating+","+queue+","+(zeal?"1":"0");
  }
  public string Slug(){
   string a=Regex.Replace(tag+"-"+player,@"[^A-Za-z0-9_-]+","-").Trim('-','_');
@@ -45,7 +46,7 @@ static class Archive {
   using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
   using(var z=new ZipArchive(stream,ZipArchiveMode.Create)){
    var list=new List<string>();
-   foreach(string name in new[]{"setup.csv","batches.csv","activations.csv","characters.csv","timeline.csv","SUMMARY.txt","presses.csv","coverage.csv","ability_matches.csv","press_evidence.csv"}){
+   foreach(string name in new[]{"setup.csv","zeal_procs.csv","batches.csv","activations.csv","characters.csv","timeline.csv","SUMMARY.txt","presses.csv","coverage.csv","ability_matches.csv","press_evidence.csv"}){
     var p=Path.Combine(src,name);if(File.Exists(p))list.Add(p);
    }
    foreach(string d in Directory.GetDirectories(src)){
@@ -88,15 +89,15 @@ sealed class Session {
  public readonly bool include,frame;
  public CombatInput inputs;
  public int updates=0;
- public volatile int applied;
+ public volatile int applied,zealProcs;public volatile bool savedZeal;
  public Session(Setup plan,bool includeLogs,bool framesOn,string logFolder):this(plan,includeLogs,framesOn,Archive.Runs,Archive.Zips,logFolder,Game){}
  internal Session(Setup plan,bool includeLogs,bool framesOn,string sessions,string exports,string logsRoot,Func<Process> finder){
   logsDirectory=logsRoot;exportDirectory=exports;findGame=finder;
   path=Path.Combine(sessions,"Raid-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss",Csv.Inv)+"-"+plan.Slug()+"-"+Guid.NewGuid().ToString("N").Substring(0,6));
   include=includeLogs;frame=framesOn;Change(plan);started=Clock.Now;
  }
- readonly ConcurrentQueue<Tuple<string,string,string>> settings=new ConcurrentQueue<Tuple<string,string,string>>();
- public void Change(Setup p){settings.Enqueue(Tuple.Create(p.Record(updates++==0?"start":"setup_change"),p.rating,p.queue));}
+ readonly ConcurrentQueue<Tuple<string,string,string,bool>> settings=new ConcurrentQueue<Tuple<string,string,string,bool>>();
+ public void Change(Setup p){settings.Enqueue(Tuple.Create(p.Record(updates++==0?"start":"setup_change"),p.rating,p.queue,p.zeal));}
  static Process Game(){
   var all=Process.GetProcessesByName("swtor");
   if(all.Length==0)return null;
@@ -115,16 +116,16 @@ sealed class Session {
   var first=new Clock();string warning="";long late=0;
   try{
    Directory.CreateDirectory(path);
-   using(var setup=Csv.Open(path,"setup.csv","local_time,qpc,utc,reason,player,raid_tag,discipline,level,alacrity_rating,queue_ms"))
+   using(var setup=Csv.Open(path,"setup.csv","local_time,qpc,utc,reason,player,raid_tag,discipline,level,alacrity_rating,queue_ms,zeal_5pct"))
    using(var time=Csv.Open(path,"timeline.csv","local_time,qpc,utc,frequency_hz,segment,focused,poll_gap_ms,utc_minus_monotonic_ms,log_rows,activations")){
     try{
      if(include){logs=new RaidLogs(logsDirectory,path);if(inputs!=null){logs.buttons=inputs;inputs.Start();}}else log="Log capture disabled";
      do{
       bool finalPass=stop; Clock c=new Clock();double gap=prev==0?0:(c.q-prev)*1000.0/Stopwatch.Frequency;
       longest=Math.Max(longest,gap);prev=c.q;
-      Tuple<string,string,string> entry;
+      Tuple<string,string,string,bool> entry;
       while(settings.TryDequeue(out entry)){
-       setup.WriteLine(entry.Item1);setup.Flush();savedRating=entry.Item2;applied++;if(inputs!=null)inputs.Change(applied,entry.Item3);
+       setup.WriteLine(entry.Item1);setup.Flush();savedRating=entry.Item2;savedZeal=entry.Item4;applied++;if(inputs!=null)inputs.Change(applied,entry.Item3);
       }
       if(cap!=null && game.HasExited){if(inputs!=null)inputs.ProcessId(0);Finish(ref cap,ref game,ref framesN,ref samples);net=frames="Waiting for game to reopen";}
       if(cap==null&&!stop&&polls%5==0 && (game=findGame())!=null){
@@ -137,7 +138,7 @@ sealed class Session {
       }
       if(logs!=null){
        if(stop){finalPass=true;logs.EndAt(StopUtc);}
-       logs.Poll(c,polls%5==0||finalPass);
+       logs.Poll(c,polls%5==0||finalPass);zealProcs=logs.ZealApplies;
        log=logs.warning!=""?logs.warning:(logs.Recent?"":"Idle   /   ")+logs.message;
       }
       bool focused=game!=null&&Focused(game.Id);
@@ -163,7 +164,7 @@ sealed class Session {
       do{
        int wait=GraceMs-(int)grace.ElapsedMilliseconds;
        if(wait>0)Thread.Sleep(Math.Min(200,wait));
-       logs.Poll(new Clock(),false);
+       logs.Poll(new Clock(),false);zealProcs=logs.ZealApplies;
        log=logs.message;
       }while(grace.ElapsedMilliseconds<GraceMs);
       late=logs.Lines-before;
@@ -179,7 +180,11 @@ sealed class Session {
    if(inputs!=null){
     try{
      inputs.Export(path);
+     int covered=inputs.fights.Count(f=>f.spans.Count>0);
+     int actionPulls=inputs.fights.Count(f=>f.acts.Count>0);
      inputSummary="Selected combat shortcuts  "+inputs.buttons.Length+"   |   Presses analysed (raw letter times excluded)  "+inputs.Saved+"   |   Inferred matches (by fold)  "+inputs.Inferred+"   |   Activations with matched presses  "+inputs.Matched;
+     inputSummary+=Environment.NewLine+"Combat entries  "+inputs.fights.Count+"   |   With owner actions  "+actionPulls+"   |   With shortcut coverage  "+covered;
+     if(covered==0)warning+="No shortcut coverage. Check combat log, focus and pause status. ";
      if(inputs.clockConflict.Count>0)warning+="Clock conflict. Affected log matches suppressed. ";
      if(inputs.failed)warning+="Shortcut sampler interrupted. ";
      if(inputs.Saved==0)warning+="No combat presses. ";
@@ -193,13 +198,15 @@ sealed class Session {
    if(logs!=null && (logs.Issues>0||logs.Skipped>0||logs.Fragments>0||logs.warning!=""))warning+="Check log continuity. ";
    if(problem!="")warning+="Interrupted. ";
    string summary=string.Join(Environment.NewLine,new[]{
-    "SWTOR Raid Timing 1.4.2  |  local session",
+    "SWTOR Raid Timing 1.5.0  |  local session",
     "Start UTC  "+first.utc.ToString("O",Csv.Inv),"End UTC  "+(stop?StopUtc:DateTime.UtcNow).ToString("O",Csv.Inv),
     "Late log rows recovered  "+late,"Incomplete final fragments  "+(logs==null?0:logs.Fragments),
     "Game segments  "+parts,"TCP polls with fresh RTT  "+samples,"Frame records  "+framesN,
     "Log capture  "+include,"Log rows  "+(logs==null?0:logs.Lines),"Player activations  "+(logs==null?0:logs.Events),
     "Skipped log lines or fragments  "+(logs==null?0:logs.Skipped),"Truncations  "+(logs==null?0:logs.Issues),
     "Setup entries  "+applied,inputSummary,
+    "Last saved Zeal +5% checkbox  "+(applied==0?"unknown":savedZeal?"on":"off")+"  |  See setup.csv for changes.",
+    logs==null?"Zeal +25% detection unavailable.":"Zeal +25% observed  "+logs.ZealApplies+" applications, "+logs.ZealRemoves+" removals. See zeal_procs.csv. Missing events do not rule out a boost.",
     "Longest recorder interval in ms  "+Csv.Num(longest),"Elevated  "+Admin,"Checks  "+(warning==""?"streams present":warning),
     "Alacrity ratings are entered by the player. See setup.csv for each timestamped change.",
     "RTT and jitter are TCP estimates. Event UTC is reconstructed from the SWTOR clock. QPC is local to this PC."});

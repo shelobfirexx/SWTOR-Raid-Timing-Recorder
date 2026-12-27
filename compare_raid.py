@@ -59,7 +59,7 @@ def sessions(file):
             j=jits[seg,key];streams.append([file.name,seg,'TCP',key,len(v),pct(v),pct(v,.95),pct(j),pct(j,.95),ret[seg,key]])
         for (seg,key),v in sorted(frames.items()):
             streams.append([file.name,seg,'frames',key,v.total(),framepct(v,.50),framepct(v,.95),'','',''])
-        return ev,s,streams
+        return ev,s,streams,list(read(z,"zeal_procs.csv"))
 
 def match(A,B):
     # Candidate constant offset from infrequent source/ability combinations.
@@ -107,15 +107,17 @@ def main(args):
     if not files:p.error('No Raid-*.zip files found')
     out=a.out or Path('raid-check-'+datetime.now().strftime('%Y%m%d-%H%M%S'))
     out.mkdir(parents=True,exist_ok=False)
-    ref=None;coverage=[];streams=[];shifts=[];setups=[];seen=set()
+    ref=None;coverage=[];streams=[];shifts=[];setups=[];seen=set();procs=[]
+    proc_cols="event_utc log_local qpc_seen part line actor_id effect_id event"
     for i,path in enumerate(files,1):
         if path.resolve() in seen:continue
         seen.add(path.resolve())
-        try:ev,profiles,data=sessions(path)
+        try:ev,profiles,data,boosts=sessions(path)
         except (TypeError,ValueError,OSError,KeyError,zipfile.BadZipFile,csv.Error,RuntimeError,OverflowError) as err:
             coverage.append([path.name,'error '+type(err).__name__]+['']*7);continue
         streams+=data
-        for r in profiles:setups.append([path.name]+[r.get(k,'') for k in 'utc player raid_tag discipline level alacrity_rating queue_ms'.split()])
+        for r in boosts:procs.append([path.name]+[r.get(k,"") for k in proc_cols.split()])
+        for r in profiles:setups.append([path.name]+[r.get(k,'') for k in 'utc player raid_tag discipline level alacrity_rating queue_ms zeal_5pct'.split()])
         n=sum(map(len,ev.values()))
         if not n:
             coverage.append([path.name,'no activations',0]+['']*6);continue
@@ -136,7 +138,8 @@ def main(args):
     save(out/'coverage.csv','archive status activations matches actors offset_ms median_residual_ms p95_abs_residual_ms matched_span_s',coverage)
     save(out/'drift.csv','archive minute_from_first_match matches median_residual_ms p05_ms p95_ms',shifts)
     save(out/'streams.csv','archive segment type stream observations median_ms p95_ms jitter_median_ms jitter_p95_ms retransmissions',streams)
-    save(out/'setups.csv','archive utc player raid_label discipline level alacrity_rating queue_ms',setups)
+    save(out/'setups.csv','archive utc player raid_label discipline level alacrity_rating queue_ms zeal_5pct',setups)
+    save(out/'zeal_procs.csv','archive '+proc_cols,procs)
     print('Saved',out)
 if __name__=='__main__':main(sys.argv[1:])
 

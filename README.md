@@ -2,7 +2,7 @@
 
 A Windows x64 recorder for comparing ability timing across raid perspectives. It collects local timing data for SWTORSim research. There is no automatic upload. The Windows build is unsigned.
 
-[Download the player ZIP](SWTOR-Raid-Timing-1.5.0-Players.zip) · [Read the player instructions](START%20HERE.txt) · [Raid leader and analysis guide](LEADER.md)
+**[Download v1.5.0 for Windows x64](https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/releases/download/v1.5.0/SWTOR-Raid-Timing-1.5.0-Players.zip)** · [All releases](https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/releases) · [Read the player instructions](START%20HERE.txt) · [Raid leader and analysis guide](LEADER.md)
 
 ## Before recording
 

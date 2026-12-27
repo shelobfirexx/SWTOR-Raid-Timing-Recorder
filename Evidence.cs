@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
@@ -30,6 +30,7 @@ static class Evidence {
    int start=0,aimStart=0;
    foreach(Act a in f.acts.OrderBy(x=>x.utc)){
     var row=new Row{f=f,a=a};
+    if(a.unsafeTime){rows.Add(row);continue;}
     DateTime lo=a.utc.AddMilliseconds(-Width(f));
     row.covered=f.spans.Any(s=>s.start<=lo&&s.end>=a.utc);
     // One nominal frame of tolerance for learning the slot only. A button first
@@ -80,7 +81,10 @@ static class Evidence {
  static string Key(Row r){return r.f.part+","+r.f.actor+","+r.f.setup+","+r.a.skill;}
  static void Score(CombatInput src,Row[] rows,StreamWriter map,StreamWriter results,StreamWriter ground){
   if(rows.Length==0)return;
-  int split=rows.Length/2;
+  // Split chronologically on covered observations. An uncovered tail must
+  // not consume an entire validation fold and disable all inference.
+  var usable=rows.Where(r=>r.trainable).ToArray();
+  int split=usable.Length>=2?Array.IndexOf(rows,usable[usable.Length/2]):rows.Length/2;
   var halves=new Dictionary<string,Map>[2];
   bool unsafeClock=src.clockConflict.Contains(rows[0].f.part);
   var skills=rows.GroupBy(r=>r.a.skill).ToDictionary(g=>g.Key,g=>g.First());
@@ -115,8 +119,8 @@ static class Evidence {
     map.WriteLine(Key(r)+","+Csv.Cell(r.a.name)+","+fold+","+Slot(m.slot)+","+m.reason+","+m.n+","+m.hit+","+m.others+","+m.otherHit+","+Csv.Num(m.separation)+","+Csv.Num(m.margin));
    }
    foreach(Row r in test){
-    Map m=fits[r.a.skill];var ts=r.window.Where(p=>p.slot==m.slot).ToArray();
-    string reason=unsafeClock?"clock_conflict":!r.covered?"partial_coverage":m.slot<0?"unmapped":ts.Length==0?"no_match_observed":"press_observed";
+    Map m=r.a.unsafeTime?new Map{reason="clock_conflict"}:fits[r.a.skill];var ts=r.window.Where(p=>p.slot==m.slot).ToArray();
+    string reason=(unsafeClock||r.a.unsafeTime)?"clock_conflict":!r.covered?"partial_coverage":m.slot<0?"unmapped":ts.Length==0?"no_match_observed":"press_observed";
     bool limited=m.slot>=0&&src.buttons[m.slot].MatchedOnly;
     if(Ground.Is(r.a.skill)){
      Ground.Write(src,r.f,r.a,m.slot,m.reason,ground);

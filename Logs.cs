@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -178,6 +178,7 @@ sealed class RaidLogs:IDisposable {
   if(apply)ZealApplies++;else ZealRemoves++;
  }
  void Parse(Part p,string line,Clock c,long q,DateTimeOffset seen){
+  if(buttons!=null)buttons.alignment.Event(p.part,EventTime(line,seen).UtcDateTime,line.Contains("{836045448945479}"));
   if(line.Contains("{"+PlayerBoost+"}"))IndexZeal(p,line,q,seen);
   if(line.Length<20||line[16]!='@')return;
   if(buttons!=null&&p.uid!=""&&string.CompareOrdinal(line,15,p.actorPrefix,0,p.actorPrefix.Length)==0){
@@ -191,7 +192,7 @@ sealed class RaidLogs:IDisposable {
   string e=a[4];bool self=id==p.uid;
   if(self && buttons!=null && (e.Contains("{836045448945489}")||e.Contains("{836045448945490}")||e.Contains("{836045448953665}")||e.Contains("{836045448953664}"))){
    string kind=ContextEvent(p,e);
-   if(kind!=null)buttons.Observe(p.part,id,EventTime(line,seen).UtcDateTime,p.lines,kind,"","");
+   if(kind!=null)buttons.Observe(p.part,id,EventTime(line,seen).UtcDateTime,p.lines,kind,"","",seen.UtcDateTime);
   }
   if(self && (e.Contains("{836045448953665}") || e.Contains("{836045448953664}"))){
    who.WriteLine(c.Mark(q)+","+p.part+","+id+","+Csv.Cell(p.name)+",change,"+Csv.Cell(e.Split(']')[0]));return;

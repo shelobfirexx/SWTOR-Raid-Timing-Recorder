@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.IO;
 using System.IO.Compression;
@@ -161,7 +161,7 @@ static class InputChecks {
   Test(m.Saved==3,"late exit trims unconfirmed tail");
   File.WriteAllText(Path.Combine(d,"mybindings.xml"),xml);
   using(var a=ZipFile.OpenRead(Archive.Save(d,root))){
-   Test(a.Entries.Count==5&&a.GetEntry("ground_targets.csv")!=null&&a.GetEntry("left_clicks.csv")==null&&a.GetEntry("mybindings.xml")==null,"only whitelisted artifacts");
+   Test(a.Entries.Count==8&&a.GetEntry("input_clock.csv")!=null&&a.GetEntry("input_alignment.csv")!=null&&a.GetEntry("shortcut_status.csv")!=null&&a.GetEntry("ground_targets.csv")!=null&&a.GetEntry("left_clicks.csv")==null&&a.GetEntry("mybindings.xml")==null,"only whitelisted artifacts");
    using(var r=new StreamReader(a.GetEntry("presses.csv").Open())){
     string text=r.ReadToEnd();Test(text.Contains("B0")&&!text.Contains("Shift")&&!text.Contains("Mouse")&&!text.Contains("key"),"no binding details");
    }

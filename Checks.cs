@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -333,7 +333,7 @@ class Checks {
   CultureInfo.CurrentCulture=new CultureInfo("de-DE");
   var root=NewDir(Directory.GetCurrentDirectory(),"checks-"+Guid.NewGuid().ToString("N").Substring(0,9));
   if(args.Length==2&&args[0]=="--pilot"){ReplayPulls.Run(args[1],root);return;}
-  Console.WriteLine(root);Core(root);InputChecks.TestAll(root);GroundChecks.Test(root);
+  Console.WriteLine(root);Core(root);InputChecks.TestAll(root);GroundChecks.Test(root);HealthChecks.Test(root);
   if(args.Length==1){
    InputChecks.Replay(root,args[0],-1,false);
    InputChecks.Replay(root,args[0],-1,true);

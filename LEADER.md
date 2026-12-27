@@ -1,10 +1,10 @@
-# SWTOR Raid Timing 1.6.2 • Raid leader notes
+﻿# SWTOR Raid Timing 1.6.3 • Raid leader notes
 
 Give each consenting participant the **player ZIP**. The recorder has a different name and folder from the Rapid Shots recorder. Run just one recorder per PC. A shared raid label is optional. Players can use their own alacrity and queue settings. Ask them to record from just before the first pull to about ten seconds after the last combat. There is no countdown or need to start simultaneously.
 
 ## Suggested message for the raid
 
-**SWTOR Raid Timing Recorder v1.6.2 | Volunteers wanted**
+**SWTOR Raid Timing Recorder v1.6.3 | Volunteers wanted**
 
 I'm comparing the same fights across several PCs to improve how SWTORSim models Alacrity and the GCD. This helps us see whether longer gaps between abilities coincide with network delays, frame drops or timing changes across the raid.
 
@@ -14,7 +14,7 @@ Enter your alias, Alacrity rating, level and queue. Tick Zeal if the +5% perk ap
 **Optional combat shortcuts • off by default**
 Choose a preset or use **Find XML** to locate your exported SWTOR keybindings. Remove non-combat buttons and approve the list once per session. After the raid, the recorder compares press times with your combat log to infer likely ability matches.
 
-Sampling requires SWTOR in the foreground and recent combat events. **Pause before typing in game and resume afterwards.** Enter and / can pause sampling, but other ways of opening chat may go undetected.
+Sampling requires SWTOR in the foreground and recent combat events. **Pause before typing in game and resume afterwards.** Enter and / can pause sampling, but other ways of opening chat may go undetected. After closing chat use Ctrl+Alt+F10 in SWTOR or Resume shortcuts in the tray. Keep frame capture on for clock checks. The ZIP includes timestamped capture status and pause reasons.
 
 The ZIP uses random button IDs. It can include unmatched presses for other buttons. Raw letter, modified Space and OEM key presses are excluded, though matched timings can reveal when they occurred. A press can't prove server acceptance, and a missing press can't prove late input.
 
@@ -81,10 +81,13 @@ The player EXE is separate from the controlled test tool. It cannot send game in
 
 The player must pause before typing. Enter or slash during sampling latches a pause until explicit resume. Chat opened by mouse or another binding is not reliably detectable. A selected shortcut can still be counted in that situation. Foreground checks, an identified local actor and a logged combat entry gate the sampler. The first press and short pulls may be missed. It times out after eight seconds without a fresh local actor event and resumes as events return. Changing setup resets the combat gate. It needs a new pull. Coverage is clipped to confirmed combat time. Logging delays and clock errors affect boundaries.
 
-Except for wheel events, press times are rising edges with a nominal four millisecond polling interval. Very short taps and modifier transitions may be missed. An already held button creates no new press after a pause, switch of focus or a polling gap above 25 ms. A sustained hold is one press. Stop ends sampling and writes four extra files. An interrupted session may lack them. Players can inspect the private shortcut review before the next session. No physical button name is written to these files.
+Except for wheel events, press times are rising edges with a nominal four millisecond polling interval. Very short taps and modifier transitions may be missed. An already held button creates no new press after a pause, switch of focus or a polling gap above 25 ms. A sustained hold is one press. Stop ends sampling and writes the input files below. An interrupted session may lack them. Players can inspect the private shortcut review before the next session. No physical button name is written to these files.
 
 | File | Meaning |
 |---|---|
+| shortcut_status.csv | UTC, setup, pull and sampling state changes. Pauses include guard or manual origin. No chat contents or physical shortcut names. |
+| input_clock.csv | Frame alignment quality by combat file and UTC quarter hour. Blank values lack support. |
+| input_alignment.csv | Per activation raw UTC, UTC used for matching, signed correction and clock state. Join raw events by part and line. |
 | left_clicks.csv | Only if explicitly enabled. Combat left-button downs with UTC, QPC, poll spacing, actor, setup, part and fight. Includes unrelated clicks. |
 | ground_targets.csv | One row per recognised ground activation under shortcut capture. Selection, possible confirmation, time between them, method, status, clock flag and click availability. |
 | presses.csv | Anonymous button, fight, setup, UTC, QPC and preceding poll interval. Excludes letters, modified Space and OEM keys, including repeats that never produced an activation. |
@@ -92,11 +95,21 @@ Except for wheel events, press times are rising edges with a nominal four millis
 | ability_matches.csv | Local ability, test half, button ID when supported, evidence counts and reason for abstaining. |
 | press_evidence.csv | Activation and line, matched press count and leads in ms. Missing combat segments can be found by joining self rows in activations.csv on part and line. |
 
+### Clock and coverage checks in 1.6.3
+
+Start with SUMMARY.txt and shortcut_status.csv. A guard pause stays latched across pulls. Reminders recur every 45 seconds with a warning icon, Windows notifications and sound, and a seven-second desktop banner while SWTOR is in front. Ctrl+Alt+F10 is registered only during a foreground pause, when available. Use the tray if another program has the shortcut. The monitor checks the sampler heartbeat, stale log events, missing coverage and a run of at least four local activations over at least 15 seconds without an approved press. These warnings can also arise when a player uses unselected abilities. A sampler failure calls for a fresh session. Loss of focus and a stale combat lease recover when eligible. A pause always needs explicit resume. The recorder cannot guarantee that Windows displays a warning over an exclusive fullscreen game.
+
+The game clock may lead or trail the PC clock even after conversion to UTC. Original timestamps remain in the combat text and activations.csv. For shortcut analysis, join by part and line. In press_evidence.csv and ground_targets.csv, event_utc is the clock used for input matching. Do not apply the correction twice. These estimates cannot identify server receipt time, eligibility or acceptance.
+
+The estimator groups consecutive lines with at most 35 ms between them. It fits only bursts without activations. Every UTC quarter hour needs at least 90 training bursts and 40 separate bursts containing activations. It scans ±1,000 ms at 1 ms resolution for the strongest concentration between frame presentations, using the mean distance to the nearest frame capped at 4 ms. Within a log it estimates linear drift by median pairwise slope, rejects residuals of 12 ms or more and refits a line. One or two usable windows support only a constant correction. Bounds include ±250 ms per hour and a ±40 ms local validation scan. A window needs a validation peak within 4 ms of prediction, at least 0.10 ms contrast over the local scan mean and a score within 0.025 ms of the raw score or better. More than half of fitted windows must pass. These thresholds are empirical safeguards. They do not establish absolute timestamp precision.
+
+Only validated windows receive an adjustment. Within those windows, corrected activations outside the observed frames or inside a frame gap longer than 250 ms are excluded from matching. A remaining conflicting activation, unsupported window in a fitted series, failed fit or detected clock jump is excluded from matching. Without sufficient data, raw associations can remain when no conflict was detected. Treat raw_unverified and frame_error as uncalibrated. Exclude those rows for precise input delay analysis. Retain the combat log for average GCD analysis. Ground confirmations still require independent timing checks. Never infer a missed press from absent coverage.
+
 ### Interpreting a match
 
-For each log part, character and setup, associate a shortcut using the opposite chronological half of the activations. A two-second separation excludes the neighbourhood of the split. Training uses covered windows from the queue setting plus 250 ms before the event through 100 ms after. If queue is unknown, use a 1,250 ms lookback for association only. Each shortcut votes at most once per activation. The post-event allowance is for identifying buttons only. Evidence counts exclude all presses after the logged activation.
+For each log part, character and setup, associate a shortcut using the opposite chronological half, dividing the activations at the median covered training example. An uncovered tail cannot consume a whole fold. A two-second separation excludes the neighbourhood of the split. Training uses covered windows from the queue setting plus 250 ms before the event through 100 ms after. If queue is unknown, use a 1,250 ms lookback for association only. Each shortcut votes at most once per activation. The post-event allowance is for identifying buttons only. Evidence counts exclude all presses after the logged activation.
 
-Require at least six examples, twelve other activations, hits in 70% of examples, 45 percentage points above other activations and a 20-point advantage over the runner-up. Suppress duplicate matches, conflicting halves and detected clock conflicts.  The thresholds are exploratory. The same rotation can repeatedly correlate the wrong ability. Ask players to review both halves. A future-dated local event over 100 ms or a detected clock jump above 100 ms during sampling suppresses that log's matches. Smaller offsets and lagging clocks can escape detection.
+Require at least six examples, twelve other activations, hits in 70% of examples, 45 percentage points above other activations and a 20-point advantage over the runner-up. Suppress duplicate matches, conflicting halves and detected clock conflicts.  The thresholds are exploratory. The same rotation can repeatedly correlate the wrong ability. Ask players to review both halves. A future-dated local event over 100 ms triggers a conflict. Only a validated frame alignment may clear it. Detected clock jumps stay blocked. Unverified raw times may include lag or smaller offsets.
 
 A recorded press establishes only local input. It cannot establish eligibility, server acceptance, which press won, resource state, cooldown expiry or that the player caused a delay. No match can also mean a missed tap, click, changed hotbar, short coverage, unsupported key or a clock offset. Never remove a raid gap solely on this flag. Keep the controlled tests separate.
 
@@ -162,6 +175,10 @@ After Stop & create ZIP, each player can open My button IDs, check the session n
 The player can choose Save on this PC before closing or starting another run. It uses Windows data protection for the current account. Only the static shortcut order is saved, outside the shared folder. The session name is visible in the filename. Prior recordings cannot be relabelled using a subsequent session. The ZIP schema and analysis are unchanged. A recovered ZIP never contains the private file.
 
 Offline checks cover zero inferred matches, matching the first exported ID to its labelled shortcut, modifiers and mouse keys, ID search, local save and reload, session isolation, and exclusion from shared ZIPs.
+
+## Validation for 1.6.3
+
+The offline suite covers frame outages, missing frame tails, both offset signs, an explicit UTC offset, rejection of a clock jump or disagreement on validation, pause across pulls, explicit resume, missing samples, stale logs, worker failure warnings, repeat reminder timing and coverage-aware inference. On a synthetic run with 80 covered activations followed by 240 uncovered ones, all 80 matches survived and all 240 later rows stayed marked as partial coverage. The click-through banner and in-game hotkey still need a live game check. A 45-second reminder cannot guarantee a visible notification on every PC.
 
 ## Validation for 1.6.2
 

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.IO;
 using System.Diagnostics;
@@ -7,11 +7,12 @@ using System.Windows.Forms;
 using System.Threading;
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.InteropServices;
 
 [assembly: AssemblyTitle("SWTOR Raid Timing")]
 [assembly: AssemblyProduct("SWTOR Raid Timing")]
-[assembly: AssemblyVersion("1.6.2.0")]
-[assembly: AssemblyFileVersion("1.6.2.0")]
+[assembly: AssemblyVersion("1.6.3.0")]
+[assembly: AssemblyFileVersion("1.6.3.0")]
 
 // A failure to open the folder is independent of the export result.
 internal static class FolderViewer {
@@ -43,6 +44,33 @@ internal static class FolderViewer {
  }
 }
 
+// No input handling and no activation. Fullscreen games may suppress
+// desktop windows, so keep the tray warning and audio cue independent.
+sealed class ShortcutNotice:Form {
+ readonly Label text=new Label();
+ protected override bool ShowWithoutActivation{get{return true;}}
+ protected override CreateParams CreateParams {
+  get{var p=base.CreateParams;p.ExStyle|=0x08000000|0x00000080|0x00080000|0x00000020;return p;}
+ }
+ public ShortcutNotice(){
+  ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;
+  FormBorderStyle=FormBorderStyle.None;TopMost=true;Opacity=.95;
+  BackColor=Color.FromArgb(255,205,121);Padding=new Padding(3);
+  ClientSize=new Size(400,86);
+  text.TextAlign=ContentAlignment.MiddleLeft;text.Padding=new Padding(10,2,10,2);
+  text.Dock=DockStyle.Fill;text.BackColor=Color.FromArgb(20,32,51);text.ForeColor=BackColor;
+  text.Font=new Font("Segoe UI",10,FontStyle.Bold);Controls.Add(text);
+ }
+ [DllImport("user32.dll")]static extern IntPtr GetForegroundWindow();
+ public void Display(string subject,string advice){
+  text.Text=subject+Environment.NewLine+advice;
+  var bounds=Screen.FromHandle(GetForegroundWindow()).WorkingArea;
+  Location=new Point(bounds.Right-Width-15,bounds.Top+15);
+  Show();
+ }
+ internal bool IsPassive {get{return ShowWithoutActivation&&(CreateParams.ExStyle&0x08080020)==0x08080020;}}
+}
+
 sealed class Recorder : Form {
  Color bg=Color.FromArgb(14,24,38),card=Color.FromArgb(26,41,60),light=Color.FromArgb(232,240,250),muted=Color.FromArgb(176,195,211),mint=Color.FromArgb(96,227,199),amber=Color.FromArgb(255,202,123);
  Label title,elapsed,help,net,fps,log,saved,detail;
@@ -63,7 +91,57 @@ sealed class Recorder : Form {
  ToolStripMenuItem pauseItem;
  Bind[] selected=new Bind[0];bool captureLeft;
  string[] review=new string[0];
- bool notified;
+ const int ResumeId=0x52A;
+ [DllImport("user32.dll")]static extern bool RegisterHotKey(IntPtr h,int id,uint modifiers,uint key);
+ [DllImport("user32.dll")]static extern bool UnregisterHotKey(IntPtr h,int id);
+ bool resumeRegistered,alertInGame;
+ string lastAlert="";
+ long nextAlert,hideNotice;
+ ShortcutNotice notice;
+ void ResumeKey(bool enable){
+  if(enable==resumeRegistered)return;
+  if(enable)resumeRegistered=RegisterHotKey(Handle,ResumeId,0x4003,(uint)Keys.F10);
+  else{UnregisterHotKey(Handle,ResumeId);resumeRegistered=false;}
+ }
+ protected override void WndProc(ref Message m){
+  if(m.Msg==0x0312&&m.WParam==new IntPtr(ResumeId)){
+   if(resumeRegistered&&run!=null&&!run.stop&&!run.done&&run.inputs!=null&&run.inputs.Paused&&run.inputs.InGame){
+    run.inputs.Pause(false);RefreshSession();
+   }
+   return;
+  }
+  base.WndProc(ref m);
+ }
+ void RefreshAlert(Session session){
+  var c=session.inputs;
+  long now=Clock.Now;
+  string alert=c==null||session.stop||session.done?"":c.Health(DateTime.UtcNow,now);
+  bool paused=alert=="paused";
+  bool inGame=alert!=""&&c.InGame;
+  if(inGame&&!alertInGame)nextAlert=now;
+  alertInGame=inGame;
+  ResumeKey(paused&&inGame);
+  if(notice!=null&&notice.Visible&&(!inGame||alert!=lastAlert||now>=hideNotice))notice.Hide();
+  if(alert!=""){
+   string subject=paused?"Shortcuts paused":alert=="sampler_failed"||alert=="sampler_stalled"?"Shortcut capture stopped":"Check shortcut capture";
+   string advice=CombatInput.Advice(alert,resumeRegistered);
+   title.Text=subject;title.ForeColor=amber;help.Text=advice;help.ForeColor=amber;
+   shortcutStatus.ForeColor=amber;
+   Text=subject+"   /   SWTOR Raid Timing";
+   tray.Text=subject+"   /   Raid Timing";
+   if(CombatInput.Notify(alert,lastAlert,now,nextAlert)){
+    nextAlert=now+45*Stopwatch.Frequency;
+    try{tray.ShowBalloonTip(10000,subject,advice,ToolTipIcon.Warning);}catch{}
+    try{System.Media.SystemSounds.Exclamation.Play();}catch{}
+    if(inGame)try{
+     if(notice==null||notice.IsDisposed)notice=new ShortcutNotice();
+     notice.Display(subject,advice);hideNotice=now+7*Stopwatch.Frequency;
+    }catch{}
+   }
+  }else if(lastAlert!=""){title.ForeColor=light;Text="SWTOR Raid Timing   /   1.6.3";}
+  if(lastAlert!=alert)tray.Icon=alert==""?Icon:SystemIcons.Warning;
+  lastAlert=alert;
+ }
  void Review(){
   if(review.Length==0)return;
   using(var view=new Form{Text="Private binding review",StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(670,500),BackColor=bg,ForeColor=light,Font=Font}){
@@ -99,8 +177,7 @@ sealed class Recorder : Form {
   shortcutStatus.Text=c.status+"   /   "+c.Count+" seen";
   if(c.status.StartsWith("Sampling"))shortcutStatus.Text=c.status;
   shortcutStatus.ForeColor=paused||c.failed?amber:mint;
-  if(paused&&!notified)tray.ShowBalloonTip(6000,"Combat shortcuts paused","Use Resume shortcuts after typing. Other recording continues.",ToolTipIcon.Info);
-  notified=paused;
+  if(c.failed){pauseItem.Enabled=false;shortcutStatus.Text="Shortcut sampler stopped";}
  }
 
  bool manualFolder;
@@ -132,11 +209,11 @@ sealed class Recorder : Form {
   return Put(new CheckBox{Text=s,Checked=true,AutoSize=false,ForeColor=light,UseMnemonic=false,Font=new Font("Segoe UI",10)},24,y,566,24);
  }
  public Recorder(bool previewOnly=false){
-  Text="SWTOR Raid Timing   /   1.6.2";StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedSingle;
+  Text="SWTOR Raid Timing   /   1.6.3";StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedSingle;
   Font=new Font("Segoe UI",10);BackColor=bg;ForeColor=light;MaximizeBox=false;AutoScroll=true;
   AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(614,709);
   Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath)??SystemIcons.Application;
-  L("SWTOR    /    RAID TIMING     •     1.6.2",24,17,370,22,9,mint,true);
+  L("SWTOR    /    RAID TIMING     •     1.6.3",24,17,370,22,9,mint,true);
   elapsed=L("00:00:00",445,34,145,38,16,light,true);elapsed.TextAlign=ContentAlignment.TopRight;
   title=L("Ready to record",22,39,418,39,20,light,true);
   help=L(Session.Admin?"Full timing enabled. Turn on SWTOR combat logging before starting.":"For TCP latency and jitter, close this app and use Run as administrator.",24,82,582,40,10,Session.Admin?muted:amber);
@@ -176,7 +253,7 @@ sealed class Recorder : Form {
   reviewButton=B("Review matches",392,632,197,(s,e)=>Review());reviewButton.Visible=false;
   tips.SetToolTip(choose,"Optional. Choose the folder that contains the current SWTOR combat files.");
   raw.CheckedChanged+=(s,e)=>{if(run==null){if(!raw.Checked){selected=new Bind[0];captureLeft=false;}ShowChoice();DisplayFolder();}};
-  L("Use the tray menu to pause shortcuts before chat. Resume explicitly after typing.",24,678,570,24,9,muted);
+  L("After chat closes, resume in the tray or press Ctrl+Alt+F10 in SWTOR.",24,678,570,24,9,muted);
   DisplayFolder();
   if(previewOnly)return;
   Height=Math.Min(Height,Screen.FromControl(this).WorkingArea.Height-8);
@@ -261,7 +338,7 @@ sealed class Recorder : Form {
    ready="";
    var next=new Session(p,raw.Checked,frame.Checked,logFolder);
    if(raw.Checked&&selected.Length>0)next.inputs=new CombatInput(selected,()=>next.stop,()=>next.StopUtc,captureLeft);
-   lastMap=null;reviewButton.Visible=false;review=new string[0];run=next;notified=false;ControlsFor(true);help.ForeColor=muted;
+   lastMap=null;reviewButton.Visible=false;review=new string[0];run=next;lastAlert="";ControlsFor(true);help.ForeColor=muted;
    new Thread(run.Run){IsBackground=true,Name="Raid recorder"}.Start();RefreshSession();
   }catch(Exception ex){Msg(ex.Message);}
  }
@@ -285,7 +362,7 @@ sealed class Recorder : Form {
   help.Text=s.problem!=""?s.problem:s.done?s.info:s.stop&&s.status=="Finishing combat log"?"Waiting up to 5 seconds for delayed log entries from before Stop.":s.stop?"Keep the recorder open while it creates the ZIP.":s.include&&s.log.Contains("Waiting")?"No new combat rows yet. Use an ability and check combat logging.":"Setup "+s.applied+"   /   Recording locally. Check for fresh RTT, frames and log rows.";
   help.ForeColor=(s.problem!=""||s.log.Contains("Waiting")||s.status.Contains("check"))?amber:muted;
   net.ForeColor=s.net.StartsWith("Flow")?light:amber;log.ForeColor=s.log.StartsWith("Idle")||s.log.Contains("Waiting")?amber:light;
-  tray.Text=TrayText(s);
+  tray.Text=TrayText(s);RefreshAlert(s);
   if(!s.done)return;
   ready=s.zip;run=null;ControlsFor(false);selected=new Bind[0];captureLeft=false;ShowChoice();
   if(s.inputs!=null){
@@ -322,7 +399,7 @@ sealed class Recorder : Form {
     closing=true;StopRecording();return;
    }
   }
-  clock.Stop();tips.Dispose();if(tray!=null){tray.Visible=false;tray.Dispose();}base.OnFormClosing(e);
+  ResumeKey(false);if(notice!=null)notice.Dispose();clock.Stop();tips.Dispose();if(tray!=null){tray.Visible=false;tray.Dispose();}base.OnFormClosing(e);
  }
  [STAThread]static void Main(){
   Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);

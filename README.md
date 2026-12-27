@@ -1,8 +1,14 @@
-# SWTOR Raid Timing Recorder 1.6.2
+﻿# SWTOR Raid Timing Recorder 1.6.3
 
 A Windows x64 recorder for comparing ability timing across raid perspectives. It collects local timing data for SWTORSim research. There is no automatic upload. The Windows build is unsigned.
 
-[Download v1.6.2 for Windows x64](https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/releases/download/v1.6.2/SWTOR-Raid-Timing-1.6.2-Players.zip) · [All releases](https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/releases) · [Read the player instructions](START%20HERE.txt) · [Raid leader and analysis guide](LEADER.md)
+[Windows x64 player ZIP](https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/releases/download/v1.6.3/SWTOR-Raid-Timing-1.6.3-Players.zip) · [All releases](https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/releases) · [Read the player instructions](START%20HERE.txt) · [Raid leader and analysis guide](LEADER.md)
+
+## Changes in 1.6.3
+
+Keep frame timing enabled to check the game clock against local presentations at export. The recorder preserves the original combat log, records both timestamps for matching, and suppresses unresolved clock conflicts. Corrected activation times must have local frame coverage. The recorder skips matches in frame gaps longer than 250 ms and beyond the last frame in a fitted window. A long gap in shortcut capture no longer consumes an entire half of the association test.
+
+Shortcut interruptions produce a persistent tray warning, sound and recurring reminders, including a brief passive desktop notice in game. After closing chat, use **Ctrl+Alt+F10** while SWTOR is in front or choose **Resume shortcuts**. Shortcut capture remains optional. The ZIP includes capture transitions and pause reasons when enabled. The monitor cannot recover missed input. Look in SUMMARY.txt and shortcut_status.csv before interpreting a gap.
 
 ## Changes in 1.6.2
 
@@ -38,6 +44,7 @@ After stopping, open **My button IDs** to see the approved shortcuts for the rec
 | --- | --- |
 | Session consent, presets and optional XML import | [Recorder.cs](Recorder.cs), [Quickbars.cs](Quickbars.cs) |
 | Foreground and combat checks, pause, input sampling | [CombatInput.cs](CombatInput.cs), [Session.cs](Session.cs) |
+| Clock alignment and monitoring | [Alignment.cs](Alignment.cs), [ShortcutHealth.cs](ShortcutHealth.cs), [HealthChecks.cs](HealthChecks.cs) |
 | Ability inference, uncertainty and timing exports | [Evidence.cs](Evidence.cs) |
 | Combat log slices and ZIP contents | [Logs.cs](Logs.cs), [Session.cs](Session.cs) |
 | Frame helper and TCP timing | [Capture.cs](Capture.cs), [PathStats.cs](PathStats.cs) |
@@ -50,14 +57,14 @@ A local press cannot prove server acceptance. Missing evidence cannot establish 
 Run these PowerShell commands in the download folder. Run the second command in the extracted player folder.
 
 ```powershell
-Get-FileHash .\SWTOR-Raid-Timing-1.6.2-Players.zip -Algorithm SHA256
+Get-FileHash .\SWTOR-Raid-Timing-1.6.3-Players.zip -Algorithm SHA256
 Get-FileHash .\SWTOR-Raid-Timing.exe -Algorithm SHA256
 ```
 
 | Locally built file | SHA-256 |
 | --- | --- |
-| Player ZIP | `d4c816c987223f051dd5b53eefe61b45d68997f76893820a999da9be5fc7a125` |
-| Extracted recorder EXE | `a7cb05ba3778c808d1666015d5ceb14ea61128b2915400f627ca3bdfbad7e3ea` |
+| Player ZIP | `7295dbd0779ac4f2423fde3ea69d14fef649e17b332f2d735227500f80991aea` |
+| Extracted recorder EXE | `bf551d8f151dbded2617f99c84a6460126ac3236a5dddd9646d82ddfe9131a3a` |
 
 These hashes identify the distributed files. They do not establish that a binary was built from a particular source tree. Independent reviewers can build and run their own copy. 
 
@@ -74,4 +81,4 @@ python .\package.py .\dist
 
 The build checks the SHA-256 of the bundled Intel PresentMon helper before embedding it. See [PresentMon-LICENSE.txt](PresentMon-LICENSE.txt). The helper is a third-party binary. Its source is outside this repository.
 
-The expected offline results are 116 recorder checks, 145 shortcut checks, 113 ground timing checks and 21 Python tests. No private replays are required. French key legends and wheel input were tested with synthetic examples. No live raid validation is included.
+The expected offline results are 116 recorder checks, 145 shortcut checks, 113 ground timing checks, 29 clock and interruption checks and 21 Python tests. No private replays are required. French key legends and wheel input were tested with synthetic examples. No live raid validation is included.

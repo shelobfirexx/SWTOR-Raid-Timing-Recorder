@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.IO;
 using System.Collections.Generic;
@@ -70,7 +70,7 @@ static class Ground {
   string status="",kind="";
   Tap open=null,commit=null;
   int extra=0,clicks=0; bool needsClock=false;
-  if(src.clockConflict.Contains(f.part)||hi>a.utc.AddSeconds(1))status="clock_conflict";
+  if(a.unsafeTime||src.clockConflict.Contains(f.part)||hi>a.utc.AddSeconds(1))status="clock_conflict";
   else if(slot<0)status="unmapped";
   else if(!f.spans.Any(s=>s.start<=lo&&s.end>=hi))status="partial_coverage";
   else {

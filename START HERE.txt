@@ -1,4 +1,4 @@
-SWTOR RAID TIMING  1.6.2   |   WINDOWS x64
+﻿SWTOR RAID TIMING  1.6.3   |   WINDOWS x64
 WHAT THIS RECORDS AND WHY
 
 We're studying how alacrity affects the time between abilities so SWTORSim
@@ -34,7 +34,10 @@ YOU CHOOSE WHAT ELSE TO INCLUDE
   determine which buttons are sampled. XML is optional for all presets.
   Sampling requires SWTOR in front and recent combat events for your
   character. After you stop, the recorder compares button timings with
-  activations to estimate which ability each button triggered.
+  activations to estimate which ability each button triggered. The ZIP
+  includes when sampling starts, pauses, resumes or loses coverage,
+  including whether a pause came from the chat guard or a manual choice.
+  These status entries let us identify interruptions without saving text.
 * Left-click timing (OFF by default, separate choice under Combat shortcuts).
   If enabled, the ZIP contains left button down times during monitored
   combat. This includes clicks unrelated to targeting. It does not record
@@ -63,7 +66,26 @@ WHAT IT DOES NOT RECORD
 If you enable shortcuts, PAUSE BEFORE TYPING IN SWTOR. A selected button
 can still register while you type in game chat. Enter and / pause active
 sampling, but the recorder cannot detect every way of opening chat.
-Resume shortcuts explicitly when you're ready. The rest keeps recording.
+After closing chat, press Ctrl+Alt+F10 while SWTOR is in front, or choose
+Resume shortcuts in the tray or recorder. A new fight keeps the pause.
+The hotkey is only registered during a pause with SWTOR in front. If it is
+unavailable, use the tray. Check that the press count increases in combat.
+
+IF YOU SEE A WARNING
+
+The recorder shows a warning icon, requests a Windows sound and repeats
+the reminder every 45 seconds while the problem persists. In SWTOR it
+also tries to show a short click-through desktop banner. Fullscreen,
+notification and sound settings may hide alerts. Check between pulls.
+If approved presses stop while abilities continue, check your shortcut
+list, focus, log and pause status. If the sampler has failed, stop and save,
+then start a fresh session. Other data can still be useful.
+
+Leave frame capture enabled for clock checks. At Stop the recorder compares
+combat events with frame times and checks the result on separate events.
+This helps match presses if the clocks differ. No timezone change is
+needed. Original combat log times stay intact. If a clock conflict cannot
+be resolved the affected matches are withheld.
 
 WHO GETS THE DATA
 

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.IO.Compression;
 using System.Threading;
@@ -46,7 +46,7 @@ static class Archive {
   using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
   using(var z=new ZipArchive(stream,ZipArchiveMode.Create)){
    var list=new List<string>();
-   foreach(string name in new[]{"setup.csv","zeal_procs.csv","batches.csv","activations.csv","characters.csv","timeline.csv","SUMMARY.txt","presses.csv","coverage.csv","ability_matches.csv","press_evidence.csv","left_clicks.csv","ground_targets.csv"}){
+   foreach(string name in new[]{"setup.csv","zeal_procs.csv","batches.csv","activations.csv","characters.csv","timeline.csv","SUMMARY.txt","presses.csv","coverage.csv","ability_matches.csv","press_evidence.csv","left_clicks.csv","ground_targets.csv","input_clock.csv","input_alignment.csv","shortcut_status.csv"}){
     var p=Path.Combine(src,name);if(File.Exists(p))list.Add(p);
    }
    foreach(string d in Directory.GetDirectories(src)){
@@ -113,7 +113,7 @@ sealed class Session {
  public void Run(){
   RaidLogs logs=null;Process game=null;Capture cap=null;int parts=0,polls=0,samples=0;
   long framesN=0,zero=Clock.Now,next=zero,prev=0;double longest=0;
-  var first=new Clock();string warning="";long late=0;
+  var first=new Clock();var prior=first;string warning="";long late=0;
   try{
    Directory.CreateDirectory(path);
    using(var setup=Csv.Open(path,"setup.csv","local_time,qpc,utc,reason,player,raid_tag,discipline,level,alacrity_rating,queue_ms,zeal_5pct"))
@@ -122,7 +122,8 @@ sealed class Session {
      if(include){logs=new RaidLogs(logsDirectory,path);if(inputs!=null){logs.buttons=inputs;inputs.Start();}}else log="Log capture disabled";
      do{
       bool finalPass=stop; Clock c=new Clock();double gap=prev==0?0:(c.q-prev)*1000.0/Stopwatch.Frequency;
-      longest=Math.Max(longest,gap);prev=c.q;
+      if(inputs!=null&&Math.Abs((c.utc-prior.At(c.q)).TotalMilliseconds)>100)inputs.alignment.systemJump=true;
+      prior=c;longest=Math.Max(longest,gap);prev=c.q;
       Tuple<string,string,string,bool> entry;
       while(settings.TryDequeue(out entry)){
        setup.WriteLine(entry.Item1);setup.Flush();savedRating=entry.Item2;savedZeal=entry.Item4;applied++;if(inputs!=null)inputs.Change(applied,entry.Item3);
@@ -179,7 +180,7 @@ sealed class Session {
    string inputSummary="Combat shortcuts  off";
    if(inputs!=null){
     try{
-     inputs.Export(path);
+     status="Checking input timing";inputs.Export(path);
      int covered=inputs.fights.Count(f=>f.spans.Count>0);
      int actionPulls=inputs.fights.Count(f=>f.acts.Count>0);
      inputSummary="Selected combat shortcuts  "+inputs.buttons.Length+"   |   Presses analysed (raw letter, modified Space and OEM key times excluded)  "+inputs.Saved+"   |   Inferred matches (by fold)  "+inputs.Inferred+"   |   Activations with matched presses  "+inputs.Matched;
@@ -188,7 +189,12 @@ sealed class Session {
      inputSummary+=Environment.NewLine+"Left-click timing  "+(inputs.clicksEnabled?"on, "+inputs.ClickSaved+" sampled button downs":"off")+
       Environment.NewLine+"Ground activations  "+inputs.GroundCount+"   |   Possible repeat key  "+inputs.GroundKey+"   |   Possible click  "+inputs.GroundLeft+
       Environment.NewLine+"See ground_targets.csv. A selection is not a submission. Confirmations are candidates only. Check clock alignment before timing them.";
-     if(inputs.clockConflict.Count>0)warning+="Clock conflict. Affected log matches suppressed. ";
+     inputSummary+=Environment.NewLine+"Activation clocks  "+inputs.alignment.aligned+" frame-aligned, "+inputs.alignment.uncheckedCount+" unverified raw, "+inputs.alignment.blocked+" suppressed. See input_clock.csv and input_alignment.csv."+
+      Environment.NewLine+"Shortcut pauses  "+inputs.PauseCount+"   |   Owner actions observed while paused  "+inputs.PausedActions+"   |   Capture warnings  "+inputs.Warnings+". See shortcut_status.csv.";
+     int emptyPulls=inputs.fights.Count(f=>f.acts.Count>=4&&f.spans.Count==0);
+     if(inputs.Paused||inputs.PausedActions>0||inputs.Warnings>0||emptyPulls>0)warning+="Check shortcut interruptions. "+emptyPulls+" active pulls without coverage. ";
+     if(inputs.clockConflict.Count>0||inputs.alignment.blocked>0)warning+="Clock conflict. Affected log matches suppressed. ";
+     if(inputs.alignment.uncheckedCount>0)warning+="Some input times use an unverified clock. ";
      if(inputs.failed)warning+="Shortcut sampler interrupted. ";
      if(inputs.Saved==0)warning+="No combat presses. ";
      else if(inputs.Matched==0)warning+="No confident press matches. ";
@@ -201,7 +207,7 @@ sealed class Session {
    if(logs!=null && (logs.Issues>0||logs.Skipped>0||logs.Fragments>0||logs.warning!=""))warning+="Check log continuity. ";
    if(problem!="")warning+="Interrupted. ";
    string summary=string.Join(Environment.NewLine,new[]{
-    "SWTOR Raid Timing 1.6.2  |  local session",
+    "SWTOR Raid Timing 1.6.3  |  local session",
     "Start UTC  "+first.utc.ToString("O",Csv.Inv),"End UTC  "+(stop?StopUtc:DateTime.UtcNow).ToString("O",Csv.Inv),
     "Late log rows recovered  "+late,"Incomplete final fragments  "+(logs==null?0:logs.Fragments),
     "Game segments  "+parts,"TCP polls with fresh RTT  "+samples,"Frame records  "+framesN,

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -220,7 +220,7 @@ sealed class Quickbars : Form {
   BackColor=dark;ForeColor=Color.White;Font=new Font("Segoe UI",10);MinimizeBox=MaximizeBox=false;
   AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;AutoScroll=true;ClientSize=new Size(684,697);
   L("Combat shortcuts",22,14,635,38).Font=new Font("Segoe UI",16,FontStyle.Bold);
-  L("Review the list and remove non-combat buttons. Sampling requires foreground SWTOR and combat events. Enter or / pauses. Resume in the recorder.",24,57,632,51);
+  L("Review the list and remove non-combat buttons. Sampling requires foreground SWTOR and combat events. Enter or / pauses. Resume after chat via tray or Ctrl+Alt+F10.",24,57,632,51);
   var groups=new ComboBox();
   foreach(var c in new[]{groups,mods}){c.DropDownStyle=ComboBoxStyle.DropDownList;c.FlatStyle=FlatStyle.Flat;c.ForeColor=dark;c.BackColor=Color.White;}
   L("Infer abilities from combat logs",24,108,270,24).ForeColor=mint;

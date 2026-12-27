@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -8,7 +8,7 @@ using System.Threading;
 // No hooks. The sampler is only constructed for an explicit, nonempty selection.
 // A local character's EnterCombat and recurring activations allow a short lease.
 // The interval is trimmed back to the last confirmed combat timestamp at export.
-sealed class CombatInput {
+sealed partial class CombatInput {
  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
  [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms);
  [DllImport("winmm.dll")] static extern uint timeEndPeriod(uint ms);
@@ -20,10 +20,10 @@ sealed class CombatInput {
   public DateTime start,end;public long qStart,qEnd;public int polls;public double worst;
  }
  internal sealed class Act {
-  public DateTime utc,seen;public long line;public string skill,name;
+  public bool unsafeTime;public DateTime utc,seen;public long line;public string skill,name;
  }
  internal sealed class Fight {
-  public int number,setup,queue;public string actor,part;public DateTime start,last;
+  public int number,setup,queue;public string actor,part;public DateTime start,last,opened;
   public readonly List<Span> spans=new List<Span>();
   public readonly List<Tap> clicks=new List<Tap>();
   public readonly List<Tap> taps=new List<Tap>();
@@ -42,15 +42,16 @@ sealed class CombatInput {
  volatile int pid;
  Thread worker;
  Fight current;Span active;
- int plan,queue;bool pause;
+ int plan,queue;volatile bool pause;
  public volatile bool failed;
  public volatile string status="Waiting for your next pull";
  public int Count {get;private set;}
  public int Saved,Matched,Inferred,Known,ClickCount,ClickSaved,GroundCount,GroundKey,GroundLeft;
  public readonly bool clicksEnabled;
  bool leftHeld;
- public bool Paused {get{lock(gate)return pause;}}
- public void Pause(bool value){lock(gate){pause=value;active=null;status=pause?"Paused • resume after typing":"Waiting for combat";}}
+ public bool Paused {get{return pause;}}
+ public bool InGame {get{int id=pid;return id>0&&Session.Focused(id);}}
+ public void Pause(bool value){lock(gate)SetPause(value,DateTime.UtcNow,"manual_pause");}
  public CombatInput(Bind[] source,Func<bool> stop,Func<DateTime> limit,bool leftClicks=false){
   clicksEnabled=leftClicks;
   if(source==null||source.Length==0||source.Any(b=>!Bind.Valid(b.code))||source.Select(b=>b.code).Distinct().Count()!=source.Length)throw new ArgumentException("Choose distinct combat shortcuts.");
@@ -61,37 +62,38 @@ sealed class CombatInput {
  public void Change(int number,string value){
   lock(gate){
    plan=number;int n;queue=int.TryParse(value,out n)?n:-1;
-   current=null;active=null;
+   current=null;active=null;QuietReset();State(DateTime.UtcNow,"setup_changed");
   }
  }
- public void ProcessId(int id){lock(gate){if(pid!=id){current=null;active=null;pid=id;}}}
+ public void ProcessId(int id){lock(gate){if(pid!=id){current=null;active=null;pid=id;QuietReset();State(DateTime.UtcNow,id<=0?"game_closed":"game_ready");}}}
  public void Heartbeat(string part,DateTime stamp,DateTime seen){
   lock(gate){
    if((stamp-seen).TotalMilliseconds>100)clockConflict.Add(part);
-   if(current!=null&&current.part==part&&stamp>current.last)current.last=stamp;
+   if(current!=null&&current.part==part&&stamp>=current.last){current.last=stamp;lastReceipt=seen;}
   }
  }
  public void Observe(string part,string actor,DateTime t,long line,string kind,string skill,string name,DateTime? firstSeen=null){
   lock(gate){
+   if(kind=="ability")OwnerAction(firstSeen??t);
    if(kind=="enter"){
     current=null;active=null;
     if(pid==0||stopped())return;
-    current=new Fight{part=part,actor=actor,number=fights.Count+1,setup=plan,queue=queue,start=t,last=t};
-    fights.Add(current);return;
+    current=new Fight{part=part,actor=actor,number=fights.Count+1,setup=plan,queue=queue,start=t,last=t,opened=firstSeen??t};
+    lastReceipt=current.opened;QuietReset();fights.Add(current);State(lastReceipt,"combat_enter");return;
    }
    if(current==null||current.part!=part||current.actor!=actor)return;
-   if(kind=="reset"){current=null;active=null;return;}
+   if(kind=="reset"){State(firstSeen??t,"context_reset");QuietReset();current=null;active=null;return;}
    if(t<current.start)return;
    if(kind=="exit"){
-    current.last=t;current=null;active=null;return;
+    current.last=t;State(firstSeen??t,"combat_exit");QuietReset();current=null;active=null;return;
    }
    if(kind!="ability")return;
-   if(t>current.last)current.last=t;
+   if(t>current.last){current.last=t;lastReceipt=firstSeen??t;}
    current.acts.Add(new Act{utc=t,seen=firstSeen??t,line=line,skill=skill,name=name});
   }
  }
  public void Start(){
-  worker=new Thread(Loop){IsBackground=true,Name="Consented quickbar timing"};worker.Start();
+  Interlocked.Exchange(ref beat,Clock.Now);worker=new Thread(Loop){IsBackground=true,Name="Consented quickbar timing"};worker.Start();
  }
  public void Join(){finish=true;if(worker!=null)worker.Join();}
  WheelReader wheel;
@@ -102,6 +104,7 @@ sealed class CombatInput {
   try{
    if(buttons.Any(b=>b.Wheel))wheel=new WheelReader();
    while(!finish&&!stopped()){
+    Interlocked.Exchange(ref beat,Clock.Now);
     bool sampling=Step(new Clock(),Session.Focused,IsDown);
     if(!sampling&&wheel!=null)wheel.Disable();
     if(!sampling&&timer){timeEndPeriod(1);timer=false;}
@@ -114,13 +117,19 @@ sealed class CombatInput {
  internal bool Step(Clock clock,Func<int,bool> front,Func<int,bool> down,short[] simulatedWheel=null){
   lock(gate){
    var f=current;var t=clock.utc;int id=pid;
-   if(finish||stopped()||pause||id<=0||f==null||t<f.start||(t-f.last).TotalSeconds>8||!front(id)){
+   // Renew the live lease from receipt, bounded by the log stamp. A small
+   // forward offset must not postpone capture during each new pull.
+   if(finish||stopped()){active=null;return false;}
+   if(pause){active=null;return false;}
+   string wait=f==null?"waiting_pull":id<=0||!front(id)?"lost_focus":
+    t<f.opened||(t-lastReceipt).TotalSeconds>8||(t-f.last).TotalSeconds>8||(f.last-t).TotalSeconds>1?"stale_log":"";
+   if(wait!=""){
     active=null;
-    status=pause?"Paused • resume after typing":f==null?"Waiting for your next pull":id<=0||!front(id)?"Waiting for game focus":"Waiting for a fresh log event";
-    return false;
+    status=wait=="waiting_pull"?"Waiting for your next pull":wait=="lost_focus"?"Waiting for game focus":"Waiting for a fresh log event";
+    State(t,wait);return false;
    }
    // Safety controls are never emitted, including in the event of a failed sample.
-   if(down(13)||down(191)){Pause(true);return false;}
+   if(down(13)||down(191)){SetPause(true,t,"chat_guard_pause");return false;}
    int mask=(down(16)?1:0)|(down(18)?2:0)|(down(17)?4:0);
    for(int i=0;i<keys.Length;i++)now[i]=down(keys[i]);
    bool left=clicksEnabled&&down(1);
@@ -128,7 +137,8 @@ sealed class CombatInput {
    if(wheel!=null)wheel.Poll(active==null);
    if(!front(id)||stopped()||finish){active=null;return false;}
    double gap=active==null?0:(clock.q-active.qEnd)*1000.0/Stopwatch.Frequency;
-   if(active!=null&&Math.Abs((t-active.end).TotalMilliseconds-gap)>100)clockConflict.Add(f.part);
+   if(active!=null&&Math.Abs((t-active.end).TotalMilliseconds-gap)>100){clockConflict.Add(f.part);alignment.Jump(f.part);}
+   int countBefore=Count;
    if(active==null||gap<=0||gap>25||Math.Abs((t-active.end).TotalMilliseconds-gap)>5){
     // Never manufacture a down event on focus, pause, a clock jump or a polling hole.
     steps.Reset();active=new Span{start=t,qStart=clock.q};f.spans.Add(active);
@@ -149,6 +159,8 @@ sealed class CombatInput {
      f.taps.Add(new Tap{utc=t,qpc=clock.q,gap=gap,slot=index});Count++;
     }
    }
+   if(Count>countBefore)QuietReset();
+   State(t,"sampling");
    priorMask=mask;leftHeld=left;Array.Copy(now,held,now.Length);active.end=t;active.qEnd=clock.q;active.polls++;
    status="Sampling • "+Count+" presses"+(clicksEnabled?" • "+ClickCount+" clicks":"");return true;
   }
@@ -162,12 +174,17 @@ sealed class CombatInput {
  }
  public void Export(string path){
   Join();
+  SaveStatus(path);alignment.Apply(this,path);
   foreach(var f in fights){
    if(stopped()&&stopUtc()<f.last)f.last=stopUtc();
    f.taps.RemoveAll(p=>p.utc>f.last||p.utc<f.start);
    f.clicks.RemoveAll(p=>p.utc>f.last||p.utc<f.start);
    ClickSaved+=f.clicks.Count;
-   f.spans.RemoveAll(s=>s.start>f.last||s.end<s.start||s.polls<2);
+   f.spans.RemoveAll(s=>s.start>f.last||s.end<f.start||s.end<s.start||s.polls<2);
+   foreach(var s in f.spans)if(s.start<f.start){
+    s.qStart+=(long)((f.start-s.start).TotalSeconds*Stopwatch.Frequency);
+    s.start=f.start;
+   }
    foreach(var s in f.spans)if(s.end>f.last){
     s.qEnd=s.qStart+(long)((f.last-s.start).TotalSeconds*Stopwatch.Frequency);
     s.end=f.last;

@@ -18,28 +18,32 @@ sealed class Bind {
  public static readonly string[] Mod={"Plain","Shift","Alt","Shift + Alt","Ctrl","Shift + Ctrl","Alt + Ctrl","Shift + Alt + Ctrl"};
  public static readonly int[] Row=Enumerable.Range(49,9).Concat(new[]{48,189,187}).ToArray();
  // The slash/chat guard (191) remains reserved on every layout.
+ // SWTOR encodes wheel directions in the key field. They are not virtual keys.
+ public const int WheelUp=14,WheelDown=15;
+ public bool Wheel {get{return Key==WheelUp||Key==WheelDown;}}
  static readonly int[] Oem={186,187,188,189,190,192,219,220,221,222,223,226};
  static readonly int[] Navigation={33,34,35,36,37,38,39,40,45,46};
  static readonly int[] Operators={106,107,108,109,110,111};
- public static readonly int[] Allowed=Row.Concat(Enumerable.Range(96,10)).Concat(Enumerable.Range(112,24)).Concat(Navigation).Concat(Operators).Concat(Oem).Concat(new[]{4,5,6}).Concat(Enumerable.Range(65,26)).Distinct().ToArray();
+ public static readonly int[] Allowed=Row.Concat(Enumerable.Range(96,10)).Concat(Enumerable.Range(112,24)).Concat(Navigation).Concat(Operators).Concat(Oem).Concat(new[]{4,5,6,WheelUp,WheelDown,32}).Concat(Enumerable.Range(65,26)).Distinct().ToArray();
  public static readonly string[] LetterGroups={"QERF","ZXCV","TGB","YUHJN","IOPKLM","WASD"};
  public const int FirstLetters=6;
- public static readonly string[] Groups=new string[]{"1–0 • plain, Shift, Ctrl, Alt","1–0","1–0 and OEM minus/plus","F1–F12","Numpad 0–9","Middle + mouse 4, 5"}.Concat(LetterGroups.Select(row=>"Letters   "+string.Join(" ",row.ToCharArray()))).Concat(new[]{"Arrows","Home, End, PgUp, PgDn","Insert, Delete","Numpad operators","F13–F24"}).ToArray();
+ public static readonly string[] Groups=new string[]{"1–0 • plain, Shift, Ctrl, Alt","1–0","1–0 and OEM minus/plus","F1–F12","Numpad 0–9","Middle + mouse 4, 5"}.Concat(LetterGroups.Select(row=>"Letters   "+string.Join(" ",row.ToCharArray()))).Concat(new[]{"Arrows","Home, End, PgUp, PgDn","Insert, Delete","Numpad operators","F13–F24","Wheel Up","Wheel Down","Space (modifier required)"}).ToArray();
  public static Bind[] Preset(int group,int modifier){
   if(group<0||group>=Groups.Length||modifier<0||modifier>=Mod.Length)throw new ArgumentOutOfRangeException();
   int extra=group-FirstLetters-LetterGroups.Length;
   if(extra>=0){
-   var more=new[]{new[]{37,38,39,40},new[]{36,35,33,34},new[]{45,46},Operators,Enumerable.Range(124,12).ToArray()};
-   return more[extra].Select(k=>new Bind(k*8+modifier)).ToArray();
+   var more=new[]{new[]{37,38,39,40},new[]{36,35,33,34},new[]{45,46},Operators,Enumerable.Range(124,12).ToArray(),new[]{WheelUp},new[]{WheelDown},new[]{32}};
+   return more[extra].Where(k=>Valid(k*8+modifier)).Select(k=>new Bind(k*8+modifier)).ToArray();
   }
   if(group>=FirstLetters)return LetterGroups[group-FirstLetters].Select(k=>new Bind(k*8+modifier)).ToArray();
   var keys=group==5?new[]{4,5,6}:group==4?Enumerable.Range(96,10):group==3?Enumerable.Range(112,12):Row.Take(group==2?12:10);
   var masks=group==0?new[]{0,1,4,2}:new[]{modifier};
   return masks.SelectMany(m=>keys.Select(k=>new Bind(k*8+m))).ToArray();
  }
+ public Bind ReverseWheel(){return Wheel?new Bind(code^8,ability):this;}
  public bool Letter {get{return Key>=65&&Key<=90;}}
- public bool MatchedOnly {get{return Letter||Oem.Contains(Key);}}
- public static bool Valid(int c){return c>0 && Allowed.Contains(c>>3);}
+ public bool MatchedOnly {get{return Letter||Key==32||Oem.Contains(Key);}}
+ public static bool Valid(int c){return c>0 && c!=32*8 && Allowed.Contains(c>>3);}
  public Bind(int c,string name=""){
   if(!Valid(c))throw new ArgumentException("Unsupported shortcut.");
   code=c;ability=name.Trim();
@@ -59,6 +63,7 @@ sealed class Bind {
  }
  public static string Label(int k){
   if((k>=48&&k<=57)||Oem.Contains(k)||k==191)return LayoutLabel(k,Legend(k));
+  if(k==WheelUp)return "Wheel Up";if(k==WheelDown)return "Wheel Down";
   if(k==4)return "Middle mouse";if(k==5||k==6)return "Mouse "+(k-1);
   if(k>=112&&k<=135)return "F"+(k-111);
   if(k>=96&&k<=105)return "Num "+(k-96);
@@ -81,7 +86,8 @@ sealed class Bind {
    k==1?"left-click timing requires separate consent":
    k==2?"right mouse is reserved for camera controls":
    k==16||k==17||k==18?"modifier alone is not a combat keybind":
-   k==32||k==9||k==27||k==8?"movement, targeting or editing key outside the supported list":
+   k==32?"plain Space is excluded. Choose a modified combat binding":
+   k==9||k==27||k==8?"movement, targeting or editing key outside the supported list":
    k<=0||k>255?"unrecognized key code":"outside the supported combat key list";
   return (m==0?"":Mod[m]+" + ")+Label(k)+" (VK "+k+") — "+reason;
  }
@@ -90,7 +96,7 @@ sealed class Bind {
  public static Bind[] Parse(Stream xml,out int skipped){
   var issues=new List<string>();var result=ParseDetailed(xml,issues);skipped=issues.Count;return result;
  }
- internal static Bind[] ParseDetailed(Stream xml,List<string> issues){
+ internal static Bind[] ParseDetailed(Stream xml,List<string> issues,List<string> wheelSlots=null){
   var set=new SortedSet<int>();
   var cfg=new XmlReaderSettings{DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null,MaxCharactersInDocument=512000};
   var d=new XmlDocument{XmlResolver=null};
@@ -102,7 +108,11 @@ sealed class Bind {
     string slot=b.GetAttribute("Name");
     int c;if(!int.TryParse(k.InnerText,out c)){issues.Add(slot+" — invalid numeric XML key value");continue;}
     if(c==0)continue;
-    if(Valid(c))set.Add(c);else issues.Add(slot+" [XML "+c+"]  "+Explain(c));
+    if(Valid(c)){
+     set.Add(c);
+     if(wheelSlots!=null&&(c>>3==WheelUp||c>>3==WheelDown))
+      wheelSlots.Add(slot+"    "+new Bind(c).Shortcut);
+    }else issues.Add(slot+" [XML "+c+"]  "+Explain(c));
    }
   }
   return set.Select(c=>new Bind(c)).ToArray();
@@ -134,7 +144,7 @@ sealed class Quickbars : Form {
   agree.Checked=false;confirm.Enabled=false;
   agree.Enabled=left.Enabled=chosen.Items.Count>0;
   if(!left.Enabled)left.Checked=false;
-  agree.Text="I agree to record all listed shortcuts this session. ZIP includes IDs, press times and matches. Letters and OEM keys share matches only. Pause before typing.";
+  agree.Text="I agree to record listed keybinds this session. ZIP includes anonymous press times, even unrelated scrolls if selected. Letters, OEM and Space share matches only. Pause before typing.";
  }
  internal void Merge(Bind[] found){
   foreach(var b in found)Add(b);
@@ -189,9 +199,17 @@ sealed class Quickbars : Form {
    }
    if(f.ShowDialog(this)!=DialogResult.OK)return;
    try{
-    var issues=new List<string>();Bind[] found;
-    using(var s=File.OpenRead(f.FileName))found=Bind.ParseDetailed(s,issues);
+    var issues=new List<string>();var wheelSlots=new List<string>();Bind[] found;
+    using(var s=File.OpenRead(f.FileName))found=Bind.ParseDetailed(s,issues,wheelSlots);
     lastFolder=Path.GetDirectoryName(f.FileName);
+    if(found.Any(b=>b.Wheel)){
+     var answer=MessageBox.Show(this,"Check vertical wheel directions against your in-game quickbars.\n\n"+
+      string.Join(Environment.NewLine,wheelSlots.Take(12))+(wheelSlots.Count>12?"\n… and "+(wheelSlots.Count-12)+" more":"")+
+      "\n\nUse these directions? Yes keeps them. No swaps Up and Down for this import. Cancel leaves the list unchanged. Remove any wheel bindings used for zoom before approving.",
+      "Check wheel keybinds",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question);
+     if(answer==DialogResult.Cancel)return;
+     if(answer==DialogResult.No)found=found.Select(b=>b.ReverseWheel()).ToArray();
+    }
     Merge(found);
     if(issues.Count>0||found.Length==0)ShowIssues(found.Length,issues);
    }catch(Exception ex){MessageBox.Show(this,"Could not import these bindings. Check the export or use a preset.\n"+ex.Message);}
@@ -209,7 +227,11 @@ sealed class Quickbars : Form {
   groups.MaxDropDownItems=12;groups.IntegralHeight=false;groups.DropDownHeight=290;
   Place(groups,24,134,247,29);groups.Items.AddRange(Bind.Groups);groups.SelectedIndex=0;
   Place(mods,24,171,247,29);mods.Items.AddRange(Bind.Mod);mods.SelectedIndex=0;
-  Style(new Button(),"Add preset",24,208,247,()=>{foreach(var b in Bind.Preset(groups.SelectedIndex,mods.SelectedIndex))Add(b);});
+  Style(new Button(),"Add preset",24,208,247,()=>{
+   var added=Bind.Preset(groups.SelectedIndex,mods.SelectedIndex);
+   if(added.Length==0){MessageBox.Show(this,"Select Shift, Ctrl or Alt for Space. Plain Space is excluded.");return;}
+   foreach(var b in added)Add(b);
+  });
   var info=L("40 shortcuts across 4 rows",24,173,251,26);
   Action sync=()=>{mods.Enabled=groups.SelectedIndex!=0;mods.Visible=mods.Enabled;info.Visible=!mods.Enabled;};
 
@@ -239,7 +261,7 @@ sealed class Quickbars : Form {
   Place(left,24,504,636,54);left.Name="groundClicks";left.ForeColor=mint;
   left.Text="Include left-click times in the ZIP for ground targeting. Includes unrelated combat clicks while SWTOR is in front. No pointer positions.";
   left.CheckedChanged+=(s,e)=>{agree.Checked=false;};
-  Place(agree,24,564,634,68);agree.Text="I agree for this session. ZIP includes button IDs, press times and matches. Letters and OEM keys share matches only. Pause before typing or chat may affect matches.";
+  Place(agree,24,564,634,68);
   agree.CheckedChanged+=(s,e)=>confirm.Enabled=agree.Checked&&chosen.Items.Count>0;
   Style(new Button(),"Turn off",24,641,128,()=>{DialogResult=DialogResult.OK;});
   Style(new Button(),"Cancel",335,641,118,()=>DialogResult=DialogResult.Cancel);

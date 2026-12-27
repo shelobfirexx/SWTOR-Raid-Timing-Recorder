@@ -10,8 +10,8 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("SWTOR Raid Timing")]
 [assembly: AssemblyProduct("SWTOR Raid Timing")]
-[assembly: AssemblyVersion("1.6.1.0")]
-[assembly: AssemblyFileVersion("1.6.1.0")]
+[assembly: AssemblyVersion("1.6.2.0")]
+[assembly: AssemblyFileVersion("1.6.2.0")]
 
 // A failure to open the folder is independent of the export result.
 internal static class FolderViewer {
@@ -132,11 +132,11 @@ sealed class Recorder : Form {
   return Put(new CheckBox{Text=s,Checked=true,AutoSize=false,ForeColor=light,UseMnemonic=false,Font=new Font("Segoe UI",10)},24,y,566,24);
  }
  public Recorder(bool previewOnly=false){
-  Text="SWTOR Raid Timing   /   1.6.1";StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedSingle;
+  Text="SWTOR Raid Timing   /   1.6.2";StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedSingle;
   Font=new Font("Segoe UI",10);BackColor=bg;ForeColor=light;MaximizeBox=false;AutoScroll=true;
   AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(614,709);
   Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath)??SystemIcons.Application;
-  L("SWTOR    /    RAID TIMING     •     1.6.1",24,17,370,22,9,mint,true);
+  L("SWTOR    /    RAID TIMING     •     1.6.2",24,17,370,22,9,mint,true);
   elapsed=L("00:00:00",445,34,145,38,16,light,true);elapsed.TextAlign=ContentAlignment.TopRight;
   title=L("Ready to record",22,39,418,39,20,light,true);
   help=L(Session.Admin?"Full timing enabled. Turn on SWTOR combat logging before starting.":"For TCP latency and jitter, close this app and use Run as administrator.",24,82,582,40,10,Session.Admin?muted:amber);

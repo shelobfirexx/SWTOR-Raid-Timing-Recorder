@@ -17,6 +17,46 @@ static class InputChecks {
   var m=new CombatInput(b,()=>false,()=>DateTime.MaxValue);
   m.ProcessId(123);m.Change(1,"500");return m;
  }
+ static void CheckWheel(string root){
+  string xml="<Keybindings Version='1'><KeybindingGroup>"+
+   "<Keybinding Name='LeftQuickslot12'><Key>257</Key></Keybinding>"+
+   "<Keybinding Name='LeftQuickslot7'><Key>121</Key></Keybinding>"+
+   "<Keybinding Name='LeftQuickslot6'><Key>113</Key></Keybinding>"+
+   "<Keybinding Name='BottomCenterQuickslot9'><Key>112</Key></Keybinding>"+
+   "<Keybinding Name='ZoomOut'><Key>120</Key></Keybinding></KeybindingGroup></Keybindings>";
+  var issues=new List<string>();var slots=new List<string>();Bind[] b;
+  using(var stream=new MemoryStream(Encoding.UTF8.GetBytes(xml)))b=Bind.ParseDetailed(stream,issues,slots);
+  Test(issues.Count==0&&b.Length==4&&slots.Count==3,"four quickbar codes accepted, zoom excluded");
+  Test(slots[0].Contains("LeftQuickslot7")&&slots[0].Contains("Shift + Wheel Down"),"review slot before import");
+  Test(b.Select(x=>x.Shortcut).SequenceEqual(new[]{"Wheel Up","Shift + Wheel Up","Shift + Wheel Down","Shift + Space"}),"all four labels");
+  Test(b[0].ReverseWheel().code==120&&b[2].ReverseWheel().code==113&&b[3].ReverseWheel()==b[3],"reverse import only");
+  Test(Bind.Preset(Bind.Groups.Length-1,0).Length==0&&Bind.Preset(Bind.Groups.Length-1,1).Single().code==257,"no plain Space");
+  Test(Bind.Preset(Bind.Groups.Length-3,4).Single().code==116&&Bind.Preset(Bind.Groups.Length-2,2).Single().code==122,"individual wheel presets");
+  Test(WheelReader.Vertical(0,0x400,-120)==-120&&WheelReader.Vertical(0,0x401,120)==120,"signed vertical input");
+  Test(WheelReader.Vertical(0,0x800,120)==0&&WheelReader.Vertical(1,0x400,120)==0&&WheelReader.Vertical(0,1,120)==0,"no horizontal, keyboard or click packets");
+  var m=Input(b);
+  Action<int,int,short> poll=(ms,mask,d)=>m.Step(Fake(start.AddMilliseconds(ms)),id=>true,key=>{
+    if(key==14||key==15)throw new Exception("Wheel code polled as VK");
+    return (key==16&&(mask&1)!=0)||(key==32&&(mask&2)!=0)||(key==13&&(mask&4)!=0);
+   },new[]{d});
+  poll(0,0,120);Test(m.Count==0,"no wheel before combat");
+  m.Observe("w","1",start,1,"enter","","");
+  poll(4,0,120);poll(8,0,-120);Test(m.Count==0,"initial baseline and unapproved direction");
+  poll(12,0,60);poll(16,0,60);Test(m.Count==1,"high resolution threshold");
+  poll(20,1,-120);Test(m.Count==1,"ambiguous modifier boundary");
+  poll(24,1,-120);poll(28,1,120);poll(32,3,0);
+  Test(m.fights[0].taps.Select(t=>m.buttons[t.slot].code).SequenceEqual(new[]{112,121,113,257}),"direction and chord routing");
+  poll(36,1,60);m.Pause(true);poll(40,1,120);m.Pause(false);poll(44,1,120);poll(48,1,60);
+  Test(m.Count==4,"no paused or stale partial scroll");
+  m.Step(Fake(start.AddMilliseconds(52)),id=>false,key=>false,new short[]{120});
+  poll(56,1,120);poll(100,1,120);Test(m.Count==4,"focus and coverage gaps");
+  poll(104,1,240);Test(m.Count==5,"one observation for a coalesced packet");
+  poll(108,5,120);Test(m.Paused&&m.Count==5,"chat stops scroll");
+  m.Observe("w","1",start.AddMilliseconds(110),2,"exit","","");
+  var dir=Dir(root,"wheel-test");m.Export(dir);
+  var lines=File.ReadAllLines(Path.Combine(dir,"presses.csv"));
+  Test(lines.Length==5&&lines.All(x=>!x.Contains("Wheel")&&!x.Contains("Space")),"anonymous wheel timing and matched-only Space");
+ }
  static void CheckExpandedKeys(string root){
   Test(Bind.LayoutLabel(49,"&")=="1 · &"&&Bind.LayoutLabel(50,"é")=="2 · é"&&Bind.LayoutLabel(53,"(")=="5 · (","French top row");
   Test(Bind.LayoutLabel(226,"<")=="< (OEM 226)"&&Bind.LayoutLabel(222,"")=="OEM 222","ISO and unnamed keys");
@@ -24,14 +64,14 @@ static class InputChecks {
   int[] keys={186,187,188,189,190,192,219,220,221,222,223,226,33,34,35,36,37,38,39,40,45,46,106,107,108,109,110,111,124,135};
   Test(keys.All(k=>Enumerable.Range(0,8).All(m=>Bind.Valid(k*8+m))),"expanded keys with exact modifiers");
   Test(new[]{1,2,9,13,16,17,18,27,32,191,255,256}.All(k=>!Bind.Valid(k*8)),"reserved controls excluded");
-  Test(Enumerable.Range(Bind.Groups.Length-5,5).SelectMany(g=>Bind.Preset(g,6)).All(b=>b.Mask==6),"new preset modifiers");
-  var codes=new[]{226*8+1,226*8+1,188*8+4,37*8,107*8,0,13*8,191*8+1,1*8,32*8+4,4096};
+  Test(Enumerable.Range(Bind.Groups.Length-8,8).SelectMany(g=>Bind.Preset(g,6)).All(b=>b.Mask==6),"new preset modifiers");
+  var codes=new[]{226*8+1,226*8+1,188*8+4,37*8,107*8,0,13*8,191*8+1,1*8,32*8,4096};
   string xml="<Keybindings Version='1'><KeybindingGroup>"+string.Concat(codes.Select((c,i)=>"<Keybinding Name='LeftQuickslot"+(i+1)+"'><Key>"+c+"</Key></Keybinding>"))+"<Keybinding Name='Chat'><Key>8</Key></Keybinding></KeybindingGroup></Keybindings>";
   var issues=new List<string>();Bind[] result;
   using(var stream=new MemoryStream(Encoding.UTF8.GetBytes(xml)))result=Bind.ParseDetailed(stream,issues);
   Test(issues.Count==5&&result.Length==4,"five skipped, duplicate collapsed, empty and chat ignored");
   Test(issues[0].Contains("LeftQuickslot7")&&issues[0].Contains("Enter")&&issues[1].Contains("Shift +")&&issues[1].Contains("chat pause"),"slot and chat reasons");
-  Test(issues[2].Contains("separate consent")&&issues[3].Contains("Ctrl + Space")&&issues[4].Contains("XML 4096")&&issues[4].Contains("Unknown key"),"explicit and unknown reasons");
+  Test(issues[2].Contains("separate consent")&&issues[3].Contains("plain Space")&&issues[4].Contains("XML 4096")&&issues[4].Contains("Unknown key"),"explicit and unknown reasons");
   Test(result.Single(b=>b.Key==226).Mask==1&&result.Count(b=>b.MatchedOnly)==2,"OEM privacy and Shift retained");
   issues.Clear();
   using(var stream=new MemoryStream(Encoding.UTF8.GetBytes(xml.Replace("<Key>0</Key>","<Key>bad</Key>"))))Bind.ParseDetailed(stream,issues);
@@ -48,7 +88,7 @@ static class InputChecks {
   Test(File.ReadAllLines(Path.Combine(path,"presses.csv")).Length==2,"raw ISO press omitted, arrow retained");
  }
  public static void TestAll(string root){
-  CheckExpandedKeys(root);
+  CheckExpandedKeys(root);CheckWheel(root);
   string profile=Dir(root,"different profile");
   string folder=Quickbars.ExportDirectory(profile,null);
   Test(folder==Path.Combine(profile,@"SWTOR\swtor\settings\Keybindings"),"profile relative exports");

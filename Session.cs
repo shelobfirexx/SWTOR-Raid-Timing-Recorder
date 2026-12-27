@@ -182,7 +182,7 @@ sealed class Session {
      inputs.Export(path);
      int covered=inputs.fights.Count(f=>f.spans.Count>0);
      int actionPulls=inputs.fights.Count(f=>f.acts.Count>0);
-     inputSummary="Selected combat shortcuts  "+inputs.buttons.Length+"   |   Presses analysed (raw letter and OEM key times excluded)  "+inputs.Saved+"   |   Inferred matches (by fold)  "+inputs.Inferred+"   |   Activations with matched presses  "+inputs.Matched;
+     inputSummary="Selected combat shortcuts  "+inputs.buttons.Length+"   |   Presses analysed (raw letter, modified Space and OEM key times excluded)  "+inputs.Saved+"   |   Inferred matches (by fold)  "+inputs.Inferred+"   |   Activations with matched presses  "+inputs.Matched;
      inputSummary+=Environment.NewLine+"Combat entries  "+inputs.fights.Count+"   |   With owner actions  "+actionPulls+"   |   With shortcut coverage  "+covered;
      if(covered==0)warning+="No shortcut coverage. Check combat log, focus and pause status. ";
      inputSummary+=Environment.NewLine+"Left-click timing  "+(inputs.clicksEnabled?"on, "+inputs.ClickSaved+" sampled button downs":"off")+
@@ -201,7 +201,7 @@ sealed class Session {
    if(logs!=null && (logs.Issues>0||logs.Skipped>0||logs.Fragments>0||logs.warning!=""))warning+="Check log continuity. ";
    if(problem!="")warning+="Interrupted. ";
    string summary=string.Join(Environment.NewLine,new[]{
-    "SWTOR Raid Timing 1.6.1  |  local session",
+    "SWTOR Raid Timing 1.6.2  |  local session",
     "Start UTC  "+first.utc.ToString("O",Csv.Inv),"End UTC  "+(stop?StopUtc:DateTime.UtcNow).ToString("O",Csv.Inv),
     "Late log rows recovered  "+late,"Incomplete final fragments  "+(logs==null?0:logs.Fragments),
     "Game segments  "+parts,"TCP polls with fresh RTT  "+samples,"Frame records  "+framesN,

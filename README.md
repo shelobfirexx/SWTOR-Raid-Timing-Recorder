@@ -1,8 +1,14 @@
-# SWTOR Raid Timing Recorder 1.6.1
+# SWTOR Raid Timing Recorder 1.6.2
 
 A Windows x64 recorder for comparing ability timing across raid perspectives. It collects local timing data for SWTORSim research. There is no automatic upload. The Windows build is unsigned.
 
-[Download the player ZIP](SWTOR-Raid-Timing-1.6.1-Players.zip) · [Read the player instructions](START%20HERE.txt) · [Raid leader and analysis guide](LEADER.md)
+[Download v1.6.2 for Windows x64](https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/releases/download/v1.6.2/SWTOR-Raid-Timing-1.6.2-Players.zip) · [All releases](https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/releases) · [Read the player instructions](START%20HERE.txt) · [Raid leader and analysis guide](LEADER.md)
+
+## Changes in 1.6.2
+
+Import vertical mouse wheel keybinds from your own SWTOR XML or use separate Wheel Up and Wheel Down presets. Review the directions during import and swap them if needed. Shift, Ctrl and Alt combinations work with the wheel and Space. Plain Space stays excluded. Pressing the wheel remains Middle mouse.
+
+Opted-in wheel timing can include unrelated scrolls with the same keybind. The recorder discards pointer movement and device information. Raw modified Space presses stay out of the ZIP. See [START HERE](START%20HERE.txt) for setup and limitations.
 
 ## Changes in 1.6.1
 
@@ -12,7 +18,7 @@ Quickbar XML imports now accept more punctuation and ISO keys, arrows, Home, End
 
 Read the player instructions before running the program. Combat log and frame capture are enabled by default. Combat logs may identify other players. Review each session ZIP privately. **Do not post session ZIPs, combat logs or keybinding files in this repository or in issues.**
 
-Combat shortcut timing is optional and off by default. Review the selection for each session. Pause before typing in game. A selected button can register during chat if the automatic pause misses it. The export omits raw letter and OEM key press rows, but inferred matches can disclose timings. Other selected buttons can have unmatched presses in the ZIP.
+Combat shortcut timing is optional and off by default. Review the selection for each session. Pause before typing in game. A selected button can register during chat if the automatic pause misses it. The export omits raw letter, modified Space and OEM key press rows, but inferred matches can disclose timings. Other selected buttons can have unmatched presses in the ZIP.
 
 ## Optional left-click timing
 
@@ -44,14 +50,14 @@ A local press cannot prove server acceptance. Missing evidence cannot establish 
 Run these PowerShell commands in the download folder. Run the second command in the extracted player folder.
 
 ```powershell
-Get-FileHash .\SWTOR-Raid-Timing-1.6.1-Players.zip -Algorithm SHA256
+Get-FileHash .\SWTOR-Raid-Timing-1.6.2-Players.zip -Algorithm SHA256
 Get-FileHash .\SWTOR-Raid-Timing.exe -Algorithm SHA256
 ```
 
 | Locally built file | SHA-256 |
 | --- | --- |
-| Player ZIP | `4d3db0c906c9c39bd9b9da642d00bdf58c98f2246d2fe8995607a3db053cef63` |
-| Extracted recorder EXE | `d46e77636f5be6ef35c3c7b23f825b588c55c1d08363e942b68b59116127905d` |
+| Player ZIP | `d4c816c987223f051dd5b53eefe61b45d68997f76893820a999da9be5fc7a125` |
+| Extracted recorder EXE | `a7cb05ba3778c808d1666015d5ceb14ea61128b2915400f627ca3bdfbad7e3ea` |
 
 These hashes identify the distributed files. They do not establish that a binary was built from a particular source tree. Independent reviewers can build and run their own copy. 
 
@@ -68,4 +74,4 @@ python .\package.py .\dist
 
 The build checks the SHA-256 of the bundled Intel PresentMon helper before embedding it. See [PresentMon-LICENSE.txt](PresentMon-LICENSE.txt). The helper is a third-party binary. Its source is outside this repository.
 
-The expected offline results are 116 recorder checks, 127 shortcut checks, 113 ground timing checks and 21 Python tests. No private replays are required. French key legends were tested with synthetic examples. No live raid validation is included.
+The expected offline results are 116 recorder checks, 145 shortcut checks, 113 ground timing checks and 21 Python tests. No private replays are required. French key legends and wheel input were tested with synthetic examples. No live raid validation is included.

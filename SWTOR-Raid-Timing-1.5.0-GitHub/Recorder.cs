@@ -1,0 +1,335 @@
+using System;
+using System.Linq;
+using System.IO;
+using System.Diagnostics;
+using System.Drawing;
+using System.Windows.Forms;
+using System.Threading;
+using System.Globalization;
+using System.Reflection;
+
+[assembly: AssemblyTitle("SWTOR Raid Timing")]
+[assembly: AssemblyProduct("SWTOR Raid Timing")]
+[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyFileVersion("1.5.0.0")]
+
+// A failure to open the folder is independent of the export result.
+internal static class FolderViewer {
+ public static void Launch(ProcessStartInfo request){
+  using(var process=Process.Start(request)){}
+ }
+ public static string Show(string dir,string selected,Action<ProcessStartInfo> launch){
+  bool saved=!String.IsNullOrEmpty(selected)&&File.Exists(selected);
+  if(!Directory.Exists(dir))return "Folder unavailable\n\n"+dir;
+  try{
+   var windows=Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+   if(!String.IsNullOrEmpty(windows)){
+    var explorer=Path.Combine(windows,"explorer.exe");
+    if(File.Exists(explorer)){
+     string args=saved?"/select,\""+selected+"\"":"\""+dir+"\"";
+     launch(new ProcessStartInfo(explorer,args){UseShellExecute=false,WorkingDirectory=windows});
+     return "";
+    }
+   }
+  }catch(Exception){ /* Some Windows policies only allow opening the directory through the shell. */ }
+  try{
+   launch(new ProcessStartInfo(dir){UseShellExecute=true,Verb="open"});
+   return "";
+  }catch(Exception){
+   return saved?"Your ZIP was saved successfully. File Explorer could not open the folder.\n\n"+selected+
+    "\n\nPress Win + R and enter\n%LOCALAPPDATA%\\SWTOR Raid Timing\\To share":
+    "File Explorer could not open the folder. Press Win + R and enter\n\n"+dir;
+  }
+ }
+}
+
+sealed class Recorder : Form {
+ Color bg=Color.FromArgb(14,24,38),card=Color.FromArgb(26,41,60),light=Color.FromArgb(232,240,250),muted=Color.FromArgb(176,195,211),mint=Color.FromArgb(96,227,199),amber=Color.FromArgb(255,202,123);
+ Label title,elapsed,help,net,fps,log,saved,detail;
+ TextBox nick,rating,disc,tag,level;
+ Button queue;int queueIndex;
+ CheckBox raw,frame,zeal;
+ Button action,save,folder,recover,choose;
+ string logFolder="";
+ Button shortcuts,reviewButton,ids;
+ ButtonMap lastMap;
+ void ShowButtonIds(){
+  if(run!=null||busy)return;
+  try{
+   using(var view=new ButtonMapView(lastMap,ButtonMap.PrivateRoot))view.ShowDialog(this);
+  }catch(Exception e){Msg("Couldn't open the private button list.\n\n"+e.Message);}
+ }
+ Label shortcutStatus;
+ ToolStripMenuItem pauseItem;
+ Bind[] selected=new Bind[0];
+ string[] review=new string[0];
+ bool notified;
+ void Review(){
+  if(review.Length==0)return;
+  using(var view=new Form{Text="Private binding review",StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(670,500),BackColor=bg,ForeColor=light,Font=Font}){
+   view.Controls.Add(new TextBox{Multiline=true,ReadOnly=true,WordWrap=false,ScrollBars=ScrollBars.Both,Dock=DockStyle.Fill,BackColor=card,ForeColor=light,Lines=review});
+   view.Controls.Add(new Label{Text="Only you can see the shortcuts here. The ZIP uses button IDs. Check both halves and tell the organiser which ability matches to ignore. No corrections are sent automatically.",Padding=new Padding(12,8,12,6),ForeColor=mint,Dock=DockStyle.Top,Height=72});
+   view.ShowDialog(this);
+  }
+ }
+ void Configure(){
+  if(run!=null){TogglePause();return;}
+  using(var dlg=new Quickbars(selected)){
+   if(dlg.ShowDialog(this)!=DialogResult.OK)return;
+   selected=dlg.Result;
+   ShowChoice();
+  }
+ }
+ void ShowChoice(){
+  shortcuts.Text="Combat shortcuts…";shortcuts.Enabled=raw.Checked;
+  shortcutStatus.Text=selected.Length==0?"Off   /   Optional, requires combat log":selected.Length+" approved   /   Pause before typing";
+  shortcutStatus.ForeColor=selected.Length==0?muted:mint;
+ }
+ void TogglePause(){
+  if(run==null||run.inputs==null||run.stop||run.done)return;
+  run.inputs.Pause(!run.inputs.Paused);RefreshSession();
+ }
+ void UpdateInputs(Session s){
+  var c=s.inputs;
+  pauseItem.Enabled=c!=null&&!s.stop&&!s.done;
+  if(c==null){shortcuts.Enabled=false;return;}
+  shortcuts.Enabled=pauseItem.Enabled&&!c.failed;
+  bool paused=c.Paused;
+  shortcuts.Text=pauseItem.Text=paused?"Resume shortcuts":"Pause shortcuts";
+  shortcutStatus.Text=c.status+"   /   "+c.Count+" seen";
+  if(c.status.StartsWith("Sampling"))shortcutStatus.Text=c.status;
+  shortcutStatus.ForeColor=paused||c.failed?amber:mint;
+  if(paused&&!notified)tray.ShowBalloonTip(6000,"Combat shortcuts paused","Use Resume shortcuts after typing. Other recording continues.",ToolTipIcon.Info);
+  notified=paused;
+ }
+
+ bool manualFolder;
+ readonly ToolTip tips=new ToolTip();
+ NotifyIcon tray;
+ Session run;
+ bool closing,busy;
+ string ready="";
+ System.Windows.Forms.Timer clock=new System.Windows.Forms.Timer();
+ T Put<T>(T c,int x,int y,int w,int h)where T:Control{
+  c.Bounds=new Rectangle(x,y,w,h);Controls.Add(c);return c;
+ }
+ Label L(string s,int x,int y,int w,int h,float size,Color color,bool bold=false){
+  return Put(new Label{Text=s,UseMnemonic=false,AutoEllipsis=true,ForeColor=color,Font=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular)},x,y,w,h);
+ }
+ TextBox Field(string s,int x,int y,int w,int n){
+  L(s,x,y,w,21,9,muted,true);
+  return Put(new TextBox{MaxLength=n,BackColor=card,BorderStyle=BorderStyle.FixedSingle,ForeColor=light,Font=new Font("Segoe UI",12)},x,y+23,w,31);
+ }
+ Button B(string text,int x,int y,int w,EventHandler fn){
+  var b=Put(new Button{Text=text,BackColor=card,ForeColor=light,FlatStyle=FlatStyle.Flat,UseVisualStyleBackColor=false,Font=new Font("Segoe UI",10,FontStyle.Bold)},x,y,w,39);
+  b.FlatAppearance.BorderSize=0;b.Click+=fn;return b;
+ }
+ Label Value(int y,string s){
+  L(s,24,y,151,23,9,muted,true);
+  return L("—",179,y-2,414,25,10,light);
+ }
+ CheckBox Box(string s,int y){
+  return Put(new CheckBox{Text=s,Checked=true,AutoSize=false,ForeColor=light,UseMnemonic=false,Font=new Font("Segoe UI",10)},24,y,566,24);
+ }
+ public Recorder(bool previewOnly=false){
+  Text="SWTOR Raid Timing   /   1.5.0";StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedSingle;
+  Font=new Font("Segoe UI",10);BackColor=bg;ForeColor=light;MaximizeBox=false;AutoScroll=true;
+  AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(614,709);
+  Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath)??SystemIcons.Application;
+  L("SWTOR    /    RAID TIMING     •     1.5.0",24,17,370,22,9,mint,true);
+  elapsed=L("00:00:00",445,34,145,38,16,light,true);elapsed.TextAlign=ContentAlignment.TopRight;
+  title=L("Ready to record",22,39,418,39,20,light,true);
+  help=L(Session.Admin?"Full timing enabled. Turn on SWTOR combat logging before starting.":"For TCP latency and jitter, close this app and use Run as administrator.",24,82,582,40,10,Session.Admin?muted:amber);
+  nick=Field("Character or alias",24,124,192,32);rating=Field("Alacrity rating",230,124,145,8);
+  level=Field("Level",389,124,65,3);level.Text="85";
+  L("Queue (sec)",468,124,120,22,9,muted,true);
+  var choices=new ContextMenuStrip();
+  queue=B("Unknown   ▾",468,147,121,(s,e)=>choices.Show(queue,0,queue.Height));queue.Height=29;
+  string[] windows={"Unknown","0.00","0.25","0.50","0.75","1.00"};
+  for(int i=0;i<windows.Length;i++){
+   int option=i;
+   choices.Items.Add(windows[i],null,(s,e)=>{queueIndex=option;queue.Text=windows[option]+"   ▾";});
+  }
+  disc=Field("Discipline (optional)",24,188,265,50);tag=Field("Raid label (optional)",302,188,287,32);
+  zeal=Box("Zeal guild perk (+5% Alacrity)",248);zeal.Checked=false;zeal.Width=263;
+  tips.SetToolTip(zeal,"Tick only when the passive bonus applies. Leave off for PvP and Master Mode operations. Click Update setup after changes.");
+  L("Enter rating from Details, e.g. 2157.",302,251,288,24,9,muted);
+  tips.SetToolTip(rating,"Enter the whole rating, without adding Zeal. Use 0 only if Details shows 0.");
+  raw=Box("Include combat log from Start to Stop, with player names and IDs",283);
+  frame=Box("Capture SWTOR frame times with bundled PresentMon",311);
+  shortcuts=B("Combat shortcuts…",24,343,187,(s,e)=>Configure());
+  shortcutStatus=L("",224,350,373,30,10,muted);ShowChoice();
+  L("LIVE SIGNALS",24,401,146,23,9,mint,true);
+  detail=L(Session.Admin?"Administrator access":"Limited permissions",173,400,229,23,9,muted);
+  ids=B("My button IDs",411,392,178,(s,e)=>ShowButtonIds());
+  ids.Height=32;ids.ForeColor=mint;
+  tips.SetToolTip(ids,"View all approved shortcuts for the last run or a saved private list, even with no ability matches.");
+  net=Value(430,"TCP RTT / jitter");fps=Value(458,"Frame time");log=Value(486,"Combat log");saved=Value(514,"Saved rating");
+  L("Local ZIP only. No uploads or game automation. Update setup after gear changes.",24,545,569,31,9,muted);
+  action=B("Start recording",24,582,187,Action);action.BackColor=mint;action.ForeColor=bg;
+  save=B("Update setup",222,582,159,UpdatePlan);save.Enabled=false;
+  folder=B("Show ZIPs",392,582,197,(s,e)=>OpenDir(ready));
+  recover=B("Recover ZIP",222,582,159,Recover);recover.BringToFront();recover.Visible=Archive.LatestPending()!=null;
+  save.Visible=!recover.Visible;
+  choose=B("Choose log folder",24,632,187,(s,e)=>ChooseLogs());
+  B("Open log folder",222,632,159,(s,e)=>OpenLogs());B("Hide to tray",392,632,197,(s,e)=>Hide());
+  reviewButton=B("Review matches",392,632,197,(s,e)=>Review());reviewButton.Visible=false;
+  tips.SetToolTip(choose,"Optional. Choose the folder that contains the current SWTOR combat files.");
+  raw.CheckedChanged+=(s,e)=>{if(run==null){if(!raw.Checked)selected=new Bind[0];ShowChoice();DisplayFolder();}};
+  L("Use the tray menu to pause shortcuts before chat. Resume explicitly after typing.",24,678,570,24,9,muted);
+  DisplayFolder();
+  if(previewOnly)return;
+  Height=Math.Min(Height,Screen.FromControl(this).WorkingArea.Height-8);
+  var menu=new ContextMenuStrip();
+  menu.Items.Add("Show recorder",null,(s,e)=>RestoreWindow());menu.Items.Add("Show ZIPs",null,(s,e)=>OpenDir(ready));
+  pauseItem=new ToolStripMenuItem("Pause shortcuts"){Enabled=false};
+  pauseItem.Click+=(s,e)=>TogglePause();menu.Items.Add(pauseItem);
+  menu.Items.Add("Exit",null,(s,e)=>Close());
+  tray=new NotifyIcon{Icon=Icon,Text="SWTOR Raid Timing",ContextMenuStrip=menu,Visible=true};
+  tray.DoubleClick+=(s,e)=>RestoreWindow();Resize+=(s,e)=>{if(WindowState==FormWindowState.Minimized)Hide();};
+  clock.Interval=450;clock.Tick+=(s,e)=>RefreshSession();clock.Start();
+ }
+ Setup Plan(){
+  var p=new Setup{zeal=zeal.Checked,player=nick.Text.Trim(),rating=Setup.ParseRating(rating.Text),tag=tag.Text.Trim(),disc=disc.Text.Trim()};
+  int l;if(!int.TryParse(level.Text,out l)||l<1||l>100)throw new ArgumentException("Check the character level.");
+  p.level=l.ToString(Csv.Inv);p.queue=queueIndex==0?"":((queueIndex-1)*250).ToString(Csv.Inv);
+  if(p.player.Length==0)throw new ArgumentException("Enter your character name or a unique raid alias.");
+  return p;
+ }
+ void RestoreWindow(){Show();WindowState=FormWindowState.Normal;Activate();}
+ void Msg(string s){MessageBox.Show(this,s,"SWTOR Raid Timing",MessageBoxButtons.OK,MessageBoxIcon.Information);}
+ void DisplayFolder(){
+  if(!manualFolder)logFolder=LogLocation.Auto();
+  choose.Enabled=raw.Checked;
+  tips.SetToolTip(log,logFolder);
+  bool found=LogLocation.HasLog(logFolder);
+  log.ForeColor=found||!raw.Checked?light:amber;
+  string shown=logFolder;
+  if(logFolder.Length>44&&logFolder.EndsWith(@"\Star Wars - The Old Republic\CombatLogs",StringComparison.OrdinalIgnoreCase)){
+   var docs=Directory.GetParent(Directory.GetParent(logFolder).FullName);
+   shown=(docs.Parent==null?"":docs.Parent.Name+"\\")+docs.Name+@"\…\CombatLogs";
+  }
+  log.Text=!raw.Checked?"Log capture disabled":found?(manualFolder?"Chosen":"Found")+"   /   "+shown:
+    Directory.Exists(logFolder)?"Folder found   /   waiting for first log":"Missing   /   use Choose log folder";
+ }
+ bool ChooseLogs(){
+  if(run!=null)return false;
+  using(var picker=new FolderBrowserDialog()){
+   picker.Description="Choose the SWTOR CombatLogs folder. The selection lasts until you close this app.";
+   picker.ShowNewFolderButton=false;
+   if(Directory.Exists(logFolder))picker.SelectedPath=logFolder;
+   if(picker.ShowDialog(this)!=DialogResult.OK)return false;
+   string error=LogLocation.Validate(picker.SelectedPath);
+   if(error!=""){Msg(error);return false;}
+   logFolder=picker.SelectedPath;manualFolder=true;DisplayFolder();return true;
+  }
+ }
+ void OpenLogs(){
+  if(run==null)DisplayFolder();
+  if(!Directory.Exists(logFolder)){Msg("Enable combat logging in SWTOR or use Choose log folder.\nExpected folder\n"+logFolder);return;}
+  Open(logFolder,"");
+ }
+ void Open(string dir,string selected){
+  string result=FolderViewer.Show(dir,selected,FolderViewer.Launch);
+  if(result!="")Msg(result);
+ }
+ void OpenDir(string selected){
+  try{Directory.CreateDirectory(Archive.Zips);}
+  catch(Exception ex){Msg("Unable to access the sharing folder.\n\n"+Archive.Zips+"\n\n"+ex.Message);return;}
+  Open(Archive.Zips,selected);
+ }
+ void UpdatePlan(object s,EventArgs e){
+  try{if(run!=null&&!run.stop&&!run.done){run.Change(Plan());help.Text="Saving setup…";}}catch(Exception ex){Msg(ex.Message);}
+ }
+ void ControlsFor(bool active){
+  ids.Visible=!active;detail.Width=active?416:229;
+  raw.Enabled=frame.Enabled=!active;save.Enabled=active;action.Enabled=true;
+  action.Text=active?"Stop && create ZIP":"Start recording";action.BackColor=active?amber:mint;
+  recover.Enabled=true;recover.Visible=!active&&Archive.LatestPending()!=null;
+  save.Visible=!recover.Visible;choose.Enabled=!active&&raw.Checked;
+ }
+ void Action(object s,EventArgs e){
+  if(run!=null){StopRecording();return;}
+  if(busy)return;
+  try{
+   var p=Plan();
+   if(raw.Checked){
+    DisplayFolder();
+    if(LogLocation.Validate(logFolder)!="" && !ChooseLogs())return;
+   }
+   if(!Session.Admin && MessageBox.Show(this,"Windows may block TCP and frame samples. To collect full timing, close this app and use Run as administrator with your own Windows account.\n\nContinue with limited access?","Limited access",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+   ready="";
+   var next=new Session(p,raw.Checked,frame.Checked,logFolder);
+   if(raw.Checked&&selected.Length>0)next.inputs=new CombatInput(selected,()=>next.stop,()=>next.StopUtc);
+   lastMap=null;reviewButton.Visible=false;review=new string[0];run=next;notified=false;ControlsFor(true);help.ForeColor=muted;
+   new Thread(run.Run){IsBackground=true,Name="Raid recorder"}.Start();RefreshSession();
+  }catch(Exception ex){Msg(ex.Message);}
+ }
+ void StopRecording(){if(run==null)return;run.stop=true;action.Enabled=save.Enabled=false;action.Text="Saving…";}
+ // .NET Framework NotifyIcon.Text throws above 63 UTF-16 code units.
+ // Do not let the status balloon interrupt completion of a saved session.
+ internal static string TrayText(Session s){
+  string suffix=s.inputs==null||s.stop||s.done?"":s.inputs.Paused?" • keys paused":" • shortcuts on";
+  string text="SWTOR Raid Timing / "+s.status+suffix;
+  return text.Length<=63?text:text.Substring(0,62)+"…";
+ }
+ void RefreshSession(){
+  if(run==null)return;
+  var s=run;UpdateInputs(s);
+  if(!s.stop)elapsed.Text=TimeSpan.FromSeconds((Clock.Now-s.started)/(double)Stopwatch.Frequency).ToString(@"hh\:mm\:ss");
+  net.Text=s.net;fps.Text=s.frames;log.Text=s.log;saved.Text=s.savedRating+(s.applied>0?(s.savedZeal?"   /   Zeal +5%":"   /   Zeal off"):"")+
+   (s.include?"   /   +25% procs: "+s.zealProcs:"   /   Proc detection off");
+  if(!s.done)detail.Text=s.info;
+  if(s.done){title.Text=s.status;detail.Text="Check the ZIP before sending it.";}
+  else title.Text=s.stop&&s.status!="Finishing combat log"?"Saving recording…":s.status;
+  help.Text=s.problem!=""?s.problem:s.done?s.info:s.stop&&s.status=="Finishing combat log"?"Waiting up to 5 seconds for delayed log entries from before Stop.":s.stop?"Keep the recorder open while it creates the ZIP.":s.include&&s.log.Contains("Waiting")?"No new combat rows yet. Use an ability and check combat logging.":"Setup "+s.applied+"   /   Recording locally. Check for fresh RTT, frames and log rows.";
+  help.ForeColor=(s.problem!=""||s.log.Contains("Waiting")||s.status.Contains("check"))?amber:muted;
+  net.ForeColor=s.net.StartsWith("Flow")?light:amber;log.ForeColor=s.log.StartsWith("Idle")||s.log.Contains("Waiting")?amber:light;
+  tray.Text=TrayText(s);
+  if(!s.done)return;
+  ready=s.zip;run=null;ControlsFor(false);selected=new Bind[0];ShowChoice();
+  if(s.inputs!=null){
+   // Preserve the approved button list in export order even if no ability met
+   // the match threshold. Never retain the sampler or the session record here.
+   lastMap=new ButtonMap(Path.GetFileName(s.path),s.inputs.buttons);
+   detail.Text="Check IDs before closing →";
+   shortcutStatus.Text=s.inputs.Saved+" presses analysed   /   "+s.inputs.Matched+" activations matched";
+   review=s.inputs.review.ToArray();reviewButton.Visible=review.Length>0;if(reviewButton.Visible)reviewButton.BringToFront();
+  }
+  if(closing){Close();return;}
+  if(!Visible)RestoreWindow();
+  if(s.problem!="")Msg(s.problem+"\n\n"+s.info);
+  if(ready!="")OpenDir(ready);
+ }
+ void Recover(object sender,EventArgs e){
+  if(run!=null||busy)return;
+  string src=Archive.LatestPending();
+  if(src==null){Msg("No unfinished sessions found.");return;}
+  if(MessageBox.Show(this,"Package saved files from "+Path.GetFileName(src)+"?\nThe ZIP may contain partial logs, shortcut timings and character IDs.","Recover session",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+  busy=true;recover.Enabled=action.Enabled=false;title.Text="Recovering…";
+  ThreadPool.QueueUserWorkItem(x=>{
+   string err="";try{ready=Archive.Save(src,Archive.Zips);}catch(Exception ex){err=ex.Message;}
+   BeginInvoke(new Action(()=>{busy=false;ControlsFor(false);title.Text=err==""?"Recovered ZIP":"Recovery failed";if(err=="")OpenDir(ready);else Msg(err);}));
+  });
+ }
+ protected override void OnFormClosing(FormClosingEventArgs e){
+  if(e.CloseReason!=CloseReason.WindowsShutDown){
+   if(busy){e.Cancel=true;return;}
+   if(run!=null){
+    e.Cancel=true;
+    if(closing)return;
+    if(!run.stop&&MessageBox.Show(this,"Stop recording, save a ZIP and exit?","SWTOR Raid Timing",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+    closing=true;StopRecording();return;
+   }
+  }
+  clock.Stop();tips.Dispose();if(tray!=null){tray.Visible=false;tray.Dispose();}base.OnFormClosing(e);
+ }
+ [STAThread]static void Main(){
+  Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+  bool first;
+  using(var m=new Mutex(true,@"Local\SWTOR_RaidTiming_1",out first)){
+   if(!first){MessageBox.Show("Raid Timing is already open. Double-click the tray icon.");return;}
+   try{Application.Run(new Recorder());}catch(Exception e){MessageBox.Show("Recorder error. Any saved data stays in Local AppData.\n"+e.Message);}
+  }
+ }
+}

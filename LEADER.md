@@ -1,33 +1,37 @@
-﻿# SWTOR Raid Timing 1.6.3 • Raid leader notes
+# SWTOR Raid Timing 1.6.4 • Raid leader notes
 
 Give each consenting participant the **player ZIP**. The recorder has a different name and folder from the Rapid Shots recorder. Run just one recorder per PC. A shared raid label is optional. Players can use their own alacrity and queue settings. Ask them to record from just before the first pull to about ten seconds after the last combat. There is no countdown or need to start simultaneously.
 
 ## Suggested message for the raid
 
-**SWTOR Raid Timing Recorder v1.6.3 | Volunteers wanted**
+**SWTOR Raid Timing Recorder v1.6.4 | Volunteers wanted**
 
 I'm comparing the same fights across several PCs to improve how SWTORSim models Alacrity and the GCD. This helps us see whether longer gaps between abilities coincide with network delays, frame drops or timing changes across the raid.
 
 **What it records**
 Enter your alias, Alacrity rating, level and queue. Tick Zeal if the +5% perk applies. Your +25% procs are detected from the combat log. It records timestamps, game focus and network timing when available. Combat logs and frame times are on by default. Logs can identify you and other players even if you use an alias.
 
-**Optional combat shortcuts • off by default**
+**Optional combat keybinds • off by default**
 Choose a preset or use **Find XML** to locate your exported SWTOR keybindings. Remove non-combat buttons and approve the list once per session. After the raid, the recorder compares press times with your combat log to infer likely ability matches.
 
-Sampling requires SWTOR in the foreground and recent combat events. **Pause before typing in game and resume afterwards.** Enter and / can pause sampling, but other ways of opening chat may go undetected. After closing chat use Ctrl+Alt+F10 in SWTOR or Resume shortcuts in the tray. Keep frame capture on for clock checks. The ZIP includes timestamped capture status and pause reasons.
+Sampling requires SWTOR in the foreground and recent combat events. **Pause before typing in game and resume afterwards.** Enter and / can pause sampling, but other ways of opening chat may go undetected. After closing chat use Ctrl+Alt+F10 in SWTOR or Resume keybinds in the tray. Keep frame capture on for clock checks. The ZIP includes timestamped capture status and pause reasons.
 
 The ZIP uses random button IDs. It can include unmatched presses for other buttons. Raw letter, modified Space and OEM key presses are excluded, though matched timings can reveal when they occurred. A press can't prove server acceptance, and a missing press can't prove late input.
 
 The recorder doesn't inspect gear, read game memory, save chat text, automate gameplay or upload anything.
 
 **Optional ground targeting • off by default**
-If you use a targeting circle, you can also tick **Include left-click times** in Combat shortcuts. This shares timestamps of all monitored left clicks in combat, including unrelated ones. No mouse positions or movement are recorded. A second key press or a click may confirm the action. You can optionally assign a ground ability to its shortcut. No need to change how you play.
+If you use a targeting circle, you can also tick **Include left-click times** in Combat keybinds. This shares timestamps of all monitored left clicks in combat, including unrelated ones. No mouse positions or movement are recorded. A second key press or a click may confirm the action. You can optionally assign a ground ability to its keybind. No need to change how you play.
 
 **How to help**
-Read START HERE in the Windows ZIP. The app is unsigned. Enable SWTOR combat logging and start recording before the first pull. Wait 10 seconds after the last fight, then click **Stop & create ZIP**. Review the ZIP and send it to me privately. It includes the combat log if enabled. You can help with shortcuts off.
+Read START HERE in the Windows ZIP. The app is unsigned. Enable SWTOR combat logging and start recording before the first pull. Wait 10 seconds after the last fight, then click **Stop & create ZIP**. Review the ZIP and send it to me privately. It includes the combat log if enabled. You can help with keybinds off.
 
 **Source code and releases**
 https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder
+
+## Volunteer setup in 1.6.4
+
+Ask players to read PRIVACY.md and START HERE.txt. Explain who can see a ZIP and how long you intend to keep it. Run Check setup and an optional private 30-second test before the raid. Each player must start a separate recording. A test does not save a ZIP. The recording report separates non-ground activation coverage from matching. Do not treat a high percentage as evidence of accuracy. Use Show ZIPs after reviewing the report.
 
 ## Zeal in 1.5.0
 
@@ -39,11 +43,11 @@ compare_raid.py exports the events by archive in zeal_procs.csv and adds zeal_5p
 
 ## Ground targeting in 1.6.0
 
-The optional click stream uses the existing opted-in foreground combat sampler. It samples button-down transitions without mouse coordinates. It cannot see a targeting circle. A combat-state lease is renewed by owner log events and expires after eight seconds. Pausing shortcuts pauses clicks. A new focus span, a gap over 25 ms or a clock discontinuity establishes a fresh baseline. No synthetic down is inferred for a button already held. A log delay can lose the opener or extend the apparent combat window. Raw clicks may include non-ability clicks within that monitored window. Clicks are never learnt as an ability shortcut.
+The optional click stream uses the existing opted-in foreground combat sampler. It samples button-down transitions without mouse coordinates. It cannot see a targeting circle. A combat-state lease is renewed by owner log events and expires after eight seconds. Pausing keybinds pauses clicks. A new focus span, a gap over 25 ms or a clock discontinuity establishes a fresh baseline. No synthetic down is inferred for a button already held. A log delay can lose the opener or extend the apparent combat window. Raw clicks may include non-ability clicks within that monitored window. Clicks are never learnt as an ability keybind.
 
 The client-derived list in Ground.cs contains 38 explicit ground-target families, including both variants of several mirrored abilities. The snapshot came from the StatTrace discipline extract, using ablTargetRule equal to tgtRuleGround. The rule is looked up by the high 32 bits of the activation ID. Self-centred effects stay separate. An area damage tag or shared display name alone is insufficient. The list may need revisiting after a patch. Optional selections use the local rule table and can help with low-frequency abilities. Check player labels privately before interpretation.
 
-**Matching.** Read ground_targets.csv alongside activations.csv using part and line. For ground skills the binding learner compares the same 2,000 ms lookback on both ground and control activations. Only binding learning has 100 ms of forward tolerance. The opening candidate is the first matching shortcut from 2,000 ms before the printed activation up to the first log read. This is a search window. It has no bearing on the actual queue setting. One subsequent matching shortcut or one left click gives a candidate. Extra possibilities, overlapping ground activations, simultaneous edges, incomplete coverage, weak mappings and clock conflicts prevent a unique match. Post-log candidates are flagged for clock review. The read time is an upper bound, never an activation estimate. A lone unrelated click, repeated attempts, quick targeting and an opener outside the window can still give a false match. Missing clicks cannot be reconstructed from other players' logs.
+**Matching.** Read ground_targets.csv alongside activations.csv using part and line. For ground skills the binding learner compares the same 2,000 ms lookback on both ground and control activations. Only binding learning has 100 ms of forward tolerance. The opening candidate is the first matching keybind from 2,000 ms before the printed activation up to the first log read. This is a search window. It has no bearing on the actual queue setting. One subsequent matching keybind or one left click gives a candidate. Extra possibilities, overlapping ground activations, simultaneous edges, incomplete coverage, weak mappings and clock conflicts prevent a unique match. Post-log candidates are flagged for clock review. The read time is an upper bound, never an activation estimate. A lone unrelated click, repeated attempts, quick targeting and an opener outside the window can still give a false match. Missing clicks cannot be reconstructed from other players' logs.
 
 **Analysis.** In press_evidence.csv these events are marked ground_target with blank press leads. Never treat a selection as an eligible command. The leader's check_ready.py also recognises the same ID families from older ZIPs and abstains without the separate evidence. For ground events the deadline CSV needs an independently aligned activation_local_utc column in addition to the ready bounds. Estimate all three in the input clock. Do not set this to the file read time. Check uncertainty by varying the bounds and alignment. The classifier requires a mapped binding with raw timing, click capture on, distinct recorded edges, continuous coverage, consistent times and a unique candidate. It checks only the possible confirmation against the bounds. The ground_candidate_ prefix marks conditional evidence even when only seen after the latest plausible ready time. This is not proof of late play. Keep unknowns separate, retain observed activation intervals and use a sensitivity analysis. The raid recorder does not estimate a server-ready timestamp.
 
@@ -55,7 +59,7 @@ Letter, modified Space and OEM key presses are analysed in memory. The raw strea
 
 ## Wheel timing in 1.6.2
 
-WHEEL AND SPACE. Under Combat shortcuts, import your own SWTOR XML or choose Wheel Up, Wheel Down or Space with a modifier from the presets. For an XML import with wheel bindings, compare the slots with your quickbars. Choose Yes to keep the directions or No to swap both for that import. If replacing an earlier selection, clear the list first. Remove any non-combat bindings and review the list before opting in. Plain Space and horizontal scrolling are excluded. Pressing the wheel is Middle mouse.
+WHEEL AND SPACE. Under Combat keybinds, import your own SWTOR XML or choose Wheel Up, Wheel Down or Space with a modifier from the presets. For an XML import with wheel bindings, compare the slots with your quickbars. Choose Yes to keep the directions or No to swap both for that import. If replacing an earlier selection, clear the list first. Remove any non-combat bindings and review the list before opting in. Plain Space and horizontal scrolling are excluded. Pressing the wheel is Middle mouse.
 
 Only approved vertical wheel combinations are timed while SWTOR is in front with recent combat events. The ZIP can include unrelated scrolls, such as camera zoom using the same combination. Windows Raw Input supplies mouse packets. The recorder keeps wheel timing under anonymous IDs and does not save pointer positions, movement or device IDs. Scrolls near modifier changes can be missed. Pause before typing.
 
@@ -69,27 +73,27 @@ The import report lists each skipped quickbar entry with its slot, key or unknow
 
 ## Finding an XML export
 
-Combat shortcuts → Find XML opens the file picker at %LOCALAPPDATA%\SWTOR\swtor\settings\Keybindings for the current Windows account. It suggests a sole XML file and lets players browse elsewhere. Open folder uses Explorer. Both use the last successfully imported folder until the recorder exits. No Steam library scan or automatic approval occurs.
+Combat keybinds → Find XML opens the file picker at %LOCALAPPDATA%\SWTOR\swtor\settings\Keybindings for the current Windows account. It suggests a sole XML file and lets players browse elsewhere. Open folder uses Explorer. Both use the last successfully imported folder until the recorder exits. No Steam library scan or automatic approval occurs.
 
 ## Presets
 
-Under Combat shortcuts, choose a preset and click Add preset. The first preset adds 1 through 0 with four separate modifier choices (plain, Shift, Ctrl, Alt). Other presets add one group with the selected modifier. Review and remove non-combat shortcuts before consenting. No XML or names are required. Unmatched presses may still be shared. Only approved shortcuts are sampled. Review matches after stopping. Test with several repeated abilities because the analysis needs comparison events.
+Under Combat keybinds, choose a preset and click Add preset. The first preset adds 1 through 0 with four separate modifier choices (plain, Shift, Ctrl, Alt). Other presets add one group with the selected modifier. Review and remove non-combat keybinds before consenting. No XML or names are required. Unmatched presses may still be shared. Only approved keybinds are sampled. Review matches after stopping. Test with several repeated abilities because the analysis needs comparison events.
 
-## Combat shortcuts
+## Combat keybinds
 
-The player EXE is separate from the controlled test tool. It cannot send game inputs. Shortcut capture is off by default. The app requires the player's approval of a limited set of shortcuts and the combat log. The controls cover letter groups, number keys, supported OEM punctuation, navigation keys, F1–F24, numpad digits and operators, middle mouse and two side buttons with exact modifiers. Vertical wheel bindings and modified Space are supported. Horizontal scrolling and ordinary left/right clicks are excluded from the keybind list. The optional local version 1 XML import decodes selected quickbar entries provisionally. Confirm all exported modifiers and layout-dependent keys. The app never writes the import or a physical binding map. A new random ordering assigns button IDs at start.
+The player EXE is separate from the controlled test tool. It cannot send game inputs. Keybind capture is off by default. The app requires the player's approval of a limited set of keybinds and the combat log. The controls cover letter groups, number keys, supported OEM punctuation, navigation keys, F1–F24, numpad digits and operators, middle mouse and two side buttons with exact modifiers. Vertical wheel bindings and modified Space are supported. Horizontal scrolling and ordinary left/right clicks are excluded from the keybind list. The optional local version 1 XML import decodes selected quickbar entries provisionally. Confirm all exported modifiers and layout-dependent keys. The app never writes the import or a physical binding map. A new random ordering assigns button IDs at start.
 
-The player must pause before typing. Enter or slash during sampling latches a pause until explicit resume. Chat opened by mouse or another binding is not reliably detectable. A selected shortcut can still be counted in that situation. Foreground checks, an identified local actor and a logged combat entry gate the sampler. The first press and short pulls may be missed. It times out after eight seconds without a fresh local actor event and resumes as events return. Changing setup resets the combat gate. It needs a new pull. Coverage is clipped to confirmed combat time. Logging delays and clock errors affect boundaries.
+The player must pause before typing. Enter or slash during sampling latches a pause until explicit resume. Chat opened by mouse or another binding is not reliably detectable. A selected keybind can still be counted in that situation. Foreground checks, an identified local actor and a logged combat entry gate the sampler. The first press and short pulls may be missed. It times out after eight seconds without a fresh local actor event and resumes as events return. Changing setup resets the combat gate. It needs a new pull. Coverage is clipped to confirmed combat time. Logging delays and clock errors affect boundaries.
 
-Except for wheel events, press times are rising edges with a nominal four millisecond polling interval. Very short taps and modifier transitions may be missed. An already held button creates no new press after a pause, switch of focus or a polling gap above 25 ms. A sustained hold is one press. Stop ends sampling and writes the input files below. An interrupted session may lack them. Players can inspect the private shortcut review before the next session. No physical button name is written to these files.
+Except for wheel events, press times are rising edges with a nominal four millisecond polling interval. Very short taps and modifier transitions may be missed. An already held button creates no new press after a pause, switch of focus or a polling gap above 25 ms. A sustained hold is one press. Stop ends sampling and writes the input files below. An interrupted session may lack them. Players can inspect the private keybind review before the next session. No physical button name is written to these files.
 
 | File | Meaning |
 |---|---|
-| shortcut_status.csv | UTC, setup, pull and sampling state changes. Pauses include guard or manual origin. No chat contents or physical shortcut names. |
+| shortcut_status.csv | UTC, setup, pull and sampling state changes. Pauses include guard or manual origin. No chat contents or physical keybind names. |
 | input_clock.csv | Frame alignment quality by combat file and UTC quarter hour. Blank values lack support. |
 | input_alignment.csv | Per activation raw UTC, UTC used for matching, signed correction and clock state. Join raw events by part and line. |
 | left_clicks.csv | Only if explicitly enabled. Combat left-button downs with UTC, QPC, poll spacing, actor, setup, part and fight. Includes unrelated clicks. |
-| ground_targets.csv | One row per recognised ground activation under shortcut capture. Selection, possible confirmation, time between them, method, status, clock flag and click availability. |
+| ground_targets.csv | One row per recognised ground activation under keybind capture. Selection, possible confirmation, time between them, method, status, clock flag and click availability. |
 | presses.csv | Anonymous button, fight, setup, UTC, QPC and preceding poll interval. Excludes letters, modified Space and OEM keys, including repeats that never produced an activation. |
 | coverage.csv | Contiguous sampling spans. Use UTC bounds for joins. The final clipped QPC endpoint can be interpolated. |
 | ability_matches.csv | Local ability, test half, button ID when supported, evidence counts and reason for abstaining. |
@@ -97,9 +101,9 @@ Except for wheel events, press times are rising edges with a nominal four millis
 
 ### Clock and coverage checks in 1.6.3
 
-Start with SUMMARY.txt and shortcut_status.csv. A guard pause stays latched across pulls. Reminders recur every 45 seconds with a warning icon, Windows notifications and sound, and a seven-second desktop banner while SWTOR is in front. Ctrl+Alt+F10 is registered only during a foreground pause, when available. Use the tray if another program has the shortcut. The monitor checks the sampler heartbeat, stale log events, missing coverage and a run of at least four local activations over at least 15 seconds without an approved press. These warnings can also arise when a player uses unselected abilities. A sampler failure calls for a fresh session. Loss of focus and a stale combat lease recover when eligible. A pause always needs explicit resume. The recorder cannot guarantee that Windows displays a warning over an exclusive fullscreen game.
+Start with SUMMARY.txt and shortcut_status.csv. A guard pause stays latched across pulls. Reminders recur every 45 seconds with a warning icon, Windows notifications and sound, and a seven-second desktop banner while SWTOR is in front. Ctrl+Alt+F10 is registered only during a foreground pause, when available. Use the tray if another program has the keybind. The monitor checks the sampler heartbeat, stale log events, missing coverage and a run of at least four local activations over at least 15 seconds without an approved press. These warnings can also arise when a player uses unselected abilities. A sampler failure calls for a fresh session. Loss of focus and a stale combat lease recover when eligible. A pause always needs explicit resume. The recorder cannot guarantee that Windows displays a warning over an exclusive fullscreen game.
 
-The game clock may lead or trail the PC clock even after conversion to UTC. Original timestamps remain in the combat text and activations.csv. For shortcut analysis, join by part and line. In press_evidence.csv and ground_targets.csv, event_utc is the clock used for input matching. Do not apply the correction twice. These estimates cannot identify server receipt time, eligibility or acceptance.
+The game clock may lead or trail the PC clock even after conversion to UTC. Original timestamps remain in the combat text and activations.csv. For keybind analysis, join by part and line. In press_evidence.csv and ground_targets.csv, event_utc is the clock used for input matching. Do not apply the correction twice. These estimates cannot identify server receipt time, eligibility or acceptance.
 
 The estimator groups consecutive lines with at most 35 ms between them. It fits only bursts without activations. Every UTC quarter hour needs at least 90 training bursts and 40 separate bursts containing activations. It scans ±1,000 ms at 1 ms resolution for the strongest concentration between frame presentations, using the mean distance to the nearest frame capped at 4 ms. Within a log it estimates linear drift by median pairwise slope, rejects residuals of 12 ms or more and refits a line. One or two usable windows support only a constant correction. Bounds include ±250 ms per hour and a ±40 ms local validation scan. A window needs a validation peak within 4 ms of prediction, at least 0.10 ms contrast over the local scan mean and a score within 0.025 ms of the raw score or better. More than half of fitted windows must pass. These thresholds are empirical safeguards. They do not establish absolute timestamp precision.
 
@@ -107,7 +111,7 @@ Only validated windows receive an adjustment. Within those windows, corrected ac
 
 ### Interpreting a match
 
-For each log part, character and setup, associate a shortcut using the opposite chronological half, dividing the activations at the median covered training example. An uncovered tail cannot consume a whole fold. A two-second separation excludes the neighbourhood of the split. Training uses covered windows from the queue setting plus 250 ms before the event through 100 ms after. If queue is unknown, use a 1,250 ms lookback for association only. Each shortcut votes at most once per activation. The post-event allowance is for identifying buttons only. Evidence counts exclude all presses after the logged activation.
+For each log part, character and setup, associate a keybind using the opposite chronological half, dividing the activations at the median covered training example. An uncovered tail cannot consume a whole fold. A two-second separation excludes the neighbourhood of the split. Training uses covered windows from the queue setting plus 250 ms before the event through 100 ms after. If queue is unknown, use a 1,250 ms lookback for association only. Each keybind votes at most once per activation. The post-event allowance is for identifying buttons only. Evidence counts exclude all presses after the logged activation.
 
 Require at least six examples, twelve other activations, hits in 70% of examples, 45 percentage points above other activations and a 20-point advantage over the runner-up. Suppress duplicate matches, conflicting halves and detected clock conflicts.  The thresholds are exploratory. The same rotation can repeatedly correlate the wrong ability. Ask players to review both halves. A future-dated local event over 100 ms triggers a conflict. Only a validated frame alignment may clear it. Detected clock jumps stay blocked. Unverified raw times may include lag or smaller offsets.
 
@@ -170,11 +174,15 @@ Windows x64 with .NET Framework 4.8 is the intended target. The WinForms app bun
 
 ## Private verification in 1.5.0
 
-After Stop & create ZIP, each player can open My button IDs, check the session name against the ZIP and search for the predicted ID. The list includes all approved shortcuts, including those with no presses or ability matches. It reflects the keys the mouse or keyboard sends to Windows. A remapped mouse button may therefore appear as a number. The list does not establish that a particular press activated an ability. Report corrections by anonymous ID and ability, keeping the physical shortcuts private.
+After Stop & create ZIP, each player can open My button IDs, check the session name against the ZIP and search for the predicted ID. The list includes all approved keybinds, including those with no presses or ability matches. It reflects the keys the mouse or keyboard sends to Windows. A remapped mouse button may therefore appear as a number. The list does not establish that a particular press activated an ability. Report corrections by anonymous ID and ability, keeping the physical keybinds private.
 
-The player can choose Save on this PC before closing or starting another run. It uses Windows data protection for the current account. Only the static shortcut order is saved, outside the shared folder. The session name is visible in the filename. Prior recordings cannot be relabelled using a subsequent session. The ZIP schema and analysis are unchanged. A recovered ZIP never contains the private file.
+The player can choose Save on this PC before closing or starting another run. It uses Windows data protection for the current account. Only the static keybind order is saved, outside the shared folder. The session name is visible in the filename. Prior recordings cannot be relabelled using a subsequent session. The ZIP schema and analysis are unchanged. A recovered ZIP never contains the private file.
 
-Offline checks cover zero inferred matches, matching the first exported ID to its labelled shortcut, modifiers and mouse keys, ID search, local save and reload, session isolation, and exclusion from shared ZIPs.
+Offline checks cover zero inferred matches, matching the first exported ID to its labelled keybind, modifiers and mouse keys, ID search, local save and reload, session isolation, and exclusion from shared ZIPs.
+
+## Validation for 1.6.4
+
+Offline checks exercise private tests without session output, consent text, report calculations, settings and update URL handling. A multi-player raid pilot is still required to validate the workflow under real load.
 
 ## Validation for 1.6.3
 
@@ -194,28 +202,28 @@ Run the C# checks, then python -m unittest -q. Run python test_ground.py followe
 
 ## Validation for 1.5.0
 
-116 recorder checks including button IDs, 113 shortcut checks and 10 Python tests passed. An offline replay excluded two boosts belonging to a different player. Replaying with that player assigned as the log owner detected both applications and both removals. No live raid test of this release has been performed.
+116 recorder checks including button IDs, 113 keybind checks and 10 Python tests passed. An offline replay excluded two boosts belonging to a different player. Replaying with that player assigned as the log owner detected both applications and both removals. No live raid test of this release has been performed.
 
 ## Validation for 1.4.3
 
 SWTOR repeats the current discipline when combat starts. Previously the recorder treated this as a spec change and closed the new fight immediately. Version 1.4.3 compares class and discipline IDs within the local character's log. A repeated report leaves combat unchanged, even across log batches. An initial declaration can establish the spec at entry. Changes, invalid declarations, area transitions and exits still close the active context. A discipline report by itself cannot open combat or resume paused sampling.
 
-The offline replay kept all 571 and 1,586 in-combat owner actions in their respective fight records across two pilot exports. These are 40 observed starts covering 26 distinct encounters. The pilot files contained no presses. A synthetic test checked input coverage and export separately. The live test is still outstanding. Before relying on a new run, check that the count rises during a short pull and that SUMMARY.txt reports shortcut coverage. Neither a zero count nor missing coverage implies late input.
+The offline replay kept all 571 and 1,586 in-combat owner actions in their respective fight records across two pilot exports. These are 40 observed starts covering 26 distinct encounters. The pilot files contained no presses. A synthetic test checked input coverage and export separately. The live test is still outstanding. Before relying on a new run, check that the count rises during a short pull and that SUMMARY.txt reports keybind coverage. Neither a zero count nor missing coverage implies late input.
 
 With the source build, run `Checks.exe --pilot path-to-private-zip` to replay a complete, single-file pilot with batches and a single identified owner. The test reconstructs anonymised combat events, uses simulated focus and supplies no real button states. It does not recover original input, prove capture rate or identify physical keys. No private archives are included.
 
 ## Validation for 1.4.2
 
-Fixed a Windows tray tooltip exception after ZIP creation when coverage warnings were present. Tests use the .NET Framework tray control and synthetic exports with logging disabled, empty logs, enabled or paused shortcuts, and activations without presses.
+Fixed a Windows tray tooltip exception after ZIP creation when coverage warnings were present. Tests use the .NET Framework tray control and synthetic exports with logging disabled, empty logs, enabled or paused keybinds, and activations without presses.
 
-93 recorder checks, 84 shortcut checks and 10 Python tests passed offline. A synthetic import accepted 12 distinct quickbar letters and excluded a chat binding. Simulated letter presses were tested with and without number presets, including ambiguous pairs. Live raid validation and real XML layout verification remain outstanding.
+93 recorder checks, 84 keybind checks and 10 Python tests passed offline. A synthetic import accepted 12 distinct quickbar letters and excluded a chat binding. Simulated letter presses were tested with and without number presets, including ambiguous pairs. Live raid validation and real XML layout verification remain outstanding.
 
 ## Validation for 1.2.0
 
-70 recorder checks, 45 shortcut checks and 9 Python tests passed offline. The simulated multi-ability test also ran with the 40-shortcut preset, including ambiguous button pairs. Live raid validation remains outstanding.
+70 recorder checks, 45 keybind checks and 9 Python tests passed offline. The simulated multi-ability test also ran with the 40-keybind preset, including ambiguous button pairs. Live raid validation remains outstanding.
 
 ## Validation for 1.1.0
 
-70 original and export checks, 31 shortcut checks and 9 Python checks passed. Development replays fed historical button down/up times and combat-log growth snapshots to a simulated four millisecond poller with uninterrupted focus. The cast recording on 24 December gave correct associations for Affliction, Demolish and Lightning Strike in both halves, with 150 of 204 activations showing a preceding match. The 25 December recording exposed an incorrect match before the clock guard. The final build suppresses its 306 activations for timing analysis. In the 26 December Rapid Shots replay, a known label gave 841 matched activations and 76 with partial coverage. Without a label, the single-ability run correctly offered no control group. These are development checks on reused data. No live raid accuracy or universal capture rate has been established. Run a brief multi-ability check before distributing widely.
+70 original and export checks, 31 keybind checks and 9 Python checks passed. Development replays fed historical button down/up times and combat-log growth snapshots to a simulated four millisecond poller with uninterrupted focus. The cast recording on 24 December gave correct associations for Affliction, Demolish and Lightning Strike in both halves, with 150 of 204 activations showing a preceding match. The 25 December recording exposed an incorrect match before the clock guard. The final build suppresses its 306 activations for timing analysis. In the 26 December Rapid Shots replay, a known label gave 841 matched activations and 76 with partial coverage. Without a label, the single-ability run correctly offered no control group. These are development checks on reused data. No live raid accuracy or universal capture rate has been established. Run a brief multi-ability check before distributing widely.
 
 The optional offline mixed replay uses Checks.exe --mixed folder against one private historical recording containing inputs.csv, logs.csv and the corresponding combat text through the last logged byte. The harness expects the numeric button format used by the controlled cast recordings. No private recording is bundled.

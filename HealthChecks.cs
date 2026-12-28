@@ -93,7 +93,7 @@ static class HealthChecks {
   Check(s.Health(At(38000).utc,At(38000).q)=="sampler_failed","failed worker warning");
   var dir=Folder(root,"status");s.Export(dir);
   string status=File.ReadAllText(Path.Combine(dir,"shortcut_status.csv"));
-  Check(status.Contains("chat_guard_pause")&&status.Contains("resumed")&&status.Contains("sampler_failed")&&!status.Contains("B01"),"status records no shortcuts");
+  Check(status.Contains("chat_guard_pause")&&status.Contains("resumed")&&status.Contains("sampler_failed")&&!status.Contains("B01"),"status records no keybinds");
   var sim=Create();sim.Observe("p","1",zero,1,"enter","","");
   for(int ms=0;ms<=120100;ms+=4){
    int key=49+(ms/1500)%3;
@@ -108,6 +108,6 @@ static class HealthChecks {
   SyntheticClock(root,421,false,false);SyntheticClock(root,-180,false,false);
   SyntheticClock(root,421,true,false);SyntheticClock(root,421,false,true);
   SyntheticClock(root,421,false,false,true);
-  Console.WriteLine("Clock and shortcut health checks passed: "+n);
+  Console.WriteLine("Clock and keybind health checks passed: "+n);
  }
 }

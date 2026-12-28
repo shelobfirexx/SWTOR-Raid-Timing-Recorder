@@ -46,6 +46,7 @@ sealed partial class CombatInput {
  public volatile bool failed;
  public volatile string status="Waiting for your next pull";
  public int Count {get;private set;}
+ public int Covered,Eligible;
  public int Saved,Matched,Inferred,Known,ClickCount,ClickSaved,GroundCount,GroundKey,GroundLeft;
  public readonly bool clicksEnabled;
  bool leftHeld;
@@ -54,7 +55,7 @@ sealed partial class CombatInput {
  public void Pause(bool value){lock(gate)SetPause(value,DateTime.UtcNow,"manual_pause");}
  public CombatInput(Bind[] source,Func<bool> stop,Func<DateTime> limit,bool leftClicks=false){
   clicksEnabled=leftClicks;
-  if(source==null||source.Length==0||source.Any(b=>!Bind.Valid(b.code))||source.Select(b=>b.code).Distinct().Count()!=source.Length)throw new ArgumentException("Choose distinct combat shortcuts.");
+  if(source==null||source.Length==0||source.Any(b=>!Bind.Valid(b.code))||source.Select(b=>b.code).Distinct().Count()!=source.Length)throw new ArgumentException("Choose distinct combat keybinds.");
   // Random order prevents the output IDs from revealing a preset or scan order.
   buttons=source.OrderBy(b=>Guid.NewGuid()).ToArray();keys=buttons.Where(b=>!b.Wheel).Select(x=>x.Key).Distinct().ToArray();
   held=new bool[keys.Length];now=new bool[keys.Length];stopped=stop;stopUtc=limit;
@@ -111,7 +112,7 @@ sealed partial class CombatInput {
     if(sampling&&!timer)timer=timeBeginPeriod(1)==0;
     Thread.Sleep(sampling?4:35);
    }
-  }catch{failed=true;status="Shortcut sampler unavailable";}
+  }catch{failed=true;status="Keybind sampler unavailable";}
   finally{if(wheel!=null)wheel.Dispose();if(timer)timeEndPeriod(1);}
  }
  internal bool Step(Clock clock,Func<int,bool> front,Func<int,bool> down,short[] simulatedWheel=null){

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -15,7 +15,7 @@ sealed class ButtonMap {
  public int Count {get{return keys.Length;}}
  public ButtonMap(string name,Bind[] ordered){
   if(!ValidName(name))throw new InvalidDataException("Unexpected session name.");
-  if(ordered.Length==0||ordered.Select(b=>b.code).Distinct().Count()!=ordered.Length)throw new InvalidDataException("Check shortcut list.");
+  if(ordered.Length==0||ordered.Select(b=>b.code).Distinct().Count()!=ordered.Length)throw new InvalidDataException("Check keybind list.");
   SessionName=name;keys=ordered.Select(b=>new Bind(b.code)).ToArray();
  }
  public string Shortcut(int i){return keys[i].Shortcut;}
@@ -30,7 +30,7 @@ sealed class ButtonMap {
   return Directory.GetFiles(dir,"Raid-*.idmap").Select(p=>Path.GetFileNameWithoutExtension(p))
     .Where(ValidName).OrderByDescending(s=>s,StringComparer.Ordinal).ToArray();
  }
- static byte[] Salt(string name){return Encoding.UTF8.GetBytes("SWTOR Raid Timing - shortcut list v1 - "+name);}
+ static byte[] Salt(string name){return Encoding.UTF8.GetBytes("SWTOR Raid Timing - keybind list v1 - "+name);}
  // Either the entire protected file is installed, or no new map is visible.
  public void Save(string dir){
   Directory.CreateDirectory(dir);
@@ -46,9 +46,9 @@ sealed class ButtonMap {
  public static ButtonMap Load(string dir,string name){
   string path=Location(dir,name);
   var file=new FileInfo(path);
-  if(!file.Exists||file.Length>32768||(file.Attributes&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("Invalid shortcut list.");
+  if(!file.Exists||file.Length>32768||(file.Attributes&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("Invalid keybind list.");
   byte[] data=ProtectedData.Unprotect(File.ReadAllBytes(path),Salt(name),DataProtectionScope.CurrentUser);
-  if(data.Length==0||data.Length%4!=0||data.Length>Bind.Allowed.Length*8*4)throw new InvalidDataException("Invalid shortcut data.");
+  if(data.Length==0||data.Length%4!=0||data.Length>Bind.Allowed.Length*8*4)throw new InvalidDataException("Invalid keybind data.");
   return new ButtonMap(name,Enumerable.Range(0,data.Length/4).Select(i=>new Bind(BitConverter.ToInt32(data,4*i))).ToArray());
  }
 }
@@ -98,7 +98,7 @@ sealed class ButtonMapView:Form {
   table.View=View.Details;table.FullRowSelect=true;table.MultiSelect=false;
   table.HeaderStyle=ColumnHeaderStyle.Nonclickable;table.BorderStyle=BorderStyle.None;
   table.BackColor=card;table.ForeColor=light;table.HideSelection=false;
-  table.Columns.Add("Button ID",145);table.Columns.Add("Approved shortcut",342);
+  table.Columns.Add("Button ID",145);table.Columns.Add("Approved keybind",342);
   Place(table,20,116,522,322);
   Place(note,20,452,520,51);note.UseMnemonic=false;
   store.FlatStyle=FlatStyle.Flat;store.BackColor=mint;store.ForeColor=dark;store.FlatAppearance.BorderSize=0;
@@ -125,7 +125,7 @@ sealed class ButtonMapView:Form {
   store.Visible=saved||showing!=null;
   store.Text=saved?"Delete saved copy…":"Save on this PC";
   store.BackColor=saved?card:mint;store.ForeColor=saved?light:dark;
-  if(showing==null)note.Text=NameSelected==null?"No saved lists. Opt into combat shortcuts for your next recording.":"Unable to open this list. Use the original Windows account on the recording PC.";
+  if(showing==null)note.Text=NameSelected==null?"No saved lists. Opt into combat keybinds for your next recording.":"Unable to open this list. Use the original Windows account on the recording PC.";
   else note.Text=saved?"Saved privately under your Windows account. Only this session uses these IDs. The list stays out of the ZIP.":"These IDs change every recording. Save before closing or starting again to keep this list privately. It stays out of the ZIP.";
  }
  void Populate(){
@@ -140,7 +140,7 @@ sealed class ButtonMapView:Form {
     if(table.Items.Count%2!=0)item.BackColor=Color.FromArgb(31,50,71);
     table.Items.Add(item);
    }
-   tally.Text=showing==null?"":table.Items.Count+" of "+showing.Count+" shortcuts";
+   tally.Text=showing==null?"":table.Items.Count+" of "+showing.Count+" keybinds";
   }finally{table.EndUpdate();}
  }
  void Manage(){
@@ -148,7 +148,7 @@ sealed class ButtonMapView:Form {
   try{
    string path=ButtonMap.Location(root,n);
    if(File.Exists(path)){
-    if(MessageBox.Show(this,"Delete the saved shortcut list for "+n+"?\n\nYour session and ZIP will stay in place.","Delete private copy",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+    if(MessageBox.Show(this,"Delete the saved keybind list for "+n+"?\n\nYour session and ZIP will stay in place.","Delete private copy",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
     File.Delete(path);
     if(recent==null||n!=recent.SessionName){
      sessions.Remove(n);

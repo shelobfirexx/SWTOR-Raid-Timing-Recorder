@@ -11,6 +11,7 @@ static class Csv {
  public static readonly CultureInfo Inv=CultureInfo.InvariantCulture;
  public static string Num(double x){return x.ToString("0.####",Inv);}
  public static StreamWriter Open(string folder,string name,string head){
+  if(folder==null)return new StreamWriter(Stream.Null);
   var w=new StreamWriter(new FileStream(Path.Combine(folder,name),FileMode.CreateNew,FileAccess.Write,FileShare.Read),new UTF8Encoding(false));
   w.WriteLine(head);w.Flush();return w;
  }
@@ -77,19 +78,19 @@ sealed class RaidLogs:IDisposable {
   public bool awaitingDiscipline;
   public long pos,lines;
   public bool skip;
-  public FileStream dest;
+  public Stream dest;
   public MemoryStream tail=new MemoryStream();
  }
  int count; long last;
  public CombatInput buttons;
  public string owner="",message="Waiting for log activity",warning="";
- public long Lines,Events,Skipped;
+ public long Lines,Events,Skipped,OwnerEvents;
  public int Issues;
  public bool Recent{get{return last!=0 && Clock.Now-last<Stopwatch.Frequency*20;}}
  public RaidLogs(string logs,string dir){
   root=logs;session=dir;begin=DateTime.Now;
   try{
-   Directory.CreateDirectory(Path.Combine(dir,"combat"));
+   if(dir!=null)Directory.CreateDirectory(Path.Combine(dir,"combat"));
    batches=Csv.Open(dir,"batches.csv","seen_local,qpc,part,source_begin_byte,source_end_byte,first_saved_line,lines,last_log_time,skipped,read_ms");
    anchors=Csv.Open(dir,"activations.csv","event_utc,log_local,qpc_seen,part,line,actor_id,ability_id,self");
    who=Csv.Open(dir,"characters.csv","seen_local,qpc,part,actor_id,character,kind,detail");
@@ -203,6 +204,7 @@ sealed class RaidLogs:IDisposable {
   if(r<=l+1 || l<0)return;
   string skill=a[3].Substring(l+1,r-l-1);if(!skill.All(char.IsDigit))return;
   string stamp=EventTime(line,seen).UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ",Csv.Inv);
+  if(self)OwnerEvents++;
   if(self&&buttons!=null)buttons.Observe(p.part,id,EventTime(line,seen).UtcDateTime,p.lines,"ability",skill,a[3].Substring(0,l).Trim(),seen.UtcDateTime);
   Events++;anchors.WriteLine(stamp+","+line.Substring(1,12)+","+q+","+p.part+","+p.lines+","+id+","+skill+","+(p.uid==""?"":self?"1":"0"));
  }
@@ -239,7 +241,7 @@ sealed class RaidLogs:IDisposable {
         p.tail.SetLength(0);continue;
        }
        if(p.dest==null){
-        p.dest=new FileStream(Path.Combine(session,"combat",p.part),FileMode.CreateNew,FileAccess.Write,FileShare.Read);
+        p.dest=session==null?Stream.Null:new FileStream(Path.Combine(session,"combat",p.part),FileMode.CreateNew,FileAccess.Write,FileShare.Read);
         owner=p.name;
         who.WriteLine(c.Mark(q)+","+p.part+","+p.uid+","+Csv.Cell(p.name)+",header,"+Csv.Cell("owner from opening event"));
        }

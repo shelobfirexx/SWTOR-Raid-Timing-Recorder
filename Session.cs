@@ -84,6 +84,11 @@ sealed class Session {
  public volatile string net="Waiting for SWTOR",frames="Waiting for SWTOR",log="Waiting for log activity",savedRating="—",status="Starting",problem="",zip="",info="";
  public volatile bool done;public long started;
  public readonly string path;
+ internal bool practice;
+ internal string report="";
+ internal bool TestExpired(long q){return practice&&q-started>=30L*Stopwatch.Frequency;}
+ internal bool StopRequested(){return stop||TestExpired(Clock.Now);}
+
  readonly string logsDirectory,exportDirectory;
  readonly Func<Process> findGame;
  public readonly bool include,frame;
@@ -98,7 +103,7 @@ sealed class Session {
  }
  readonly ConcurrentQueue<Tuple<string,string,string,bool>> settings=new ConcurrentQueue<Tuple<string,string,string,bool>>();
  public void Change(Setup p){settings.Enqueue(Tuple.Create(p.Record(updates++==0?"start":"setup_change"),p.rating,p.queue,p.zeal));}
- static Process Game(){
+ internal static Process Game(){
   var all=Process.GetProcessesByName("swtor");
   if(all.Length==0)return null;
   Process pick=all[0];foreach(Process p in all)try{if(p.MainWindowHandle!=IntPtr.Zero){pick=p;break;}}catch{}
@@ -115,12 +120,14 @@ sealed class Session {
   long framesN=0,zero=Clock.Now,next=zero,prev=0;double longest=0;
   var first=new Clock();var prior=first;string warning="";long late=0;
   try{
-   Directory.CreateDirectory(path);
-   using(var setup=Csv.Open(path,"setup.csv","local_time,qpc,utc,reason,player,raid_tag,discipline,level,alacrity_rating,queue_ms,zeal_5pct"))
-   using(var time=Csv.Open(path,"timeline.csv","local_time,qpc,utc,frequency_hz,segment,focused,poll_gap_ms,utc_minus_monotonic_ms,log_rows,activations")){
+   string output=practice?null:path;
+   if(!practice)Directory.CreateDirectory(path);
+   using(var setup=Csv.Open(output,"setup.csv","local_time,qpc,utc,reason,player,raid_tag,discipline,level,alacrity_rating,queue_ms,zeal_5pct"))
+   using(var time=Csv.Open(output,"timeline.csv","local_time,qpc,utc,frequency_hz,segment,focused,poll_gap_ms,utc_minus_monotonic_ms,log_rows,activations")){
     try{
-     if(include){logs=new RaidLogs(logsDirectory,path);if(inputs!=null){logs.buttons=inputs;inputs.Start();}}else log="Log capture disabled";
+     if(include){logs=new RaidLogs(logsDirectory,output);if(inputs!=null){logs.buttons=inputs;inputs.Start();}}else log="Log capture disabled";
      do{
+      if(TestExpired(Clock.Now))stop=true;
       bool finalPass=stop; Clock c=new Clock();double gap=prev==0?0:(c.q-prev)*1000.0/Stopwatch.Frequency;
       if(inputs!=null&&Math.Abs((c.utc-prior.At(c.q)).TotalMilliseconds)>100)inputs.alignment.systemJump=true;
       prior=c;longest=Math.Max(longest,gap);prev=c.q;
@@ -131,7 +138,7 @@ sealed class Session {
       if(cap!=null && game.HasExited){if(inputs!=null)inputs.ProcessId(0);Finish(ref cap,ref game,ref framesN,ref samples);net=frames="Waiting for game to reopen";}
       if(cap==null&&!stop&&polls%5==0 && (game=findGame())!=null){
        string d=Path.Combine(path,"game-"+(++parts).ToString("D2"));
-       cap=new Capture(game.Id,d,frame);if(inputs!=null)inputs.ProcessId(game.Id);
+       cap=new Capture(game.Id,practice?null:d,frame);if(inputs!=null)inputs.ProcessId(game.Id);
       }
       if(cap!=null && !stop){
        cap.Tick();net=cap.netText;frames=cap.frameText;
@@ -146,7 +153,7 @@ sealed class Session {
       time.WriteLine(c.Mark(c.q)+","+c.utc.ToString("O",Csv.Inv)+","+Stopwatch.Frequency+","+(game==null?0:parts)+","+(focused?1:0)+","+Csv.Num(gap)+","+Csv.Num((c.utc-first.At(c.q)).TotalMilliseconds)+","+(logs==null?"":logs.Lines.ToString())+","+(logs==null?"":logs.Events.ToString()));
       if(polls%5==0){
        time.Flush();
-       if(new DriveInfo(Path.GetPathRoot(path)).AvailableFreeSpace<536870912L)throw new IOException("Low disk space. Keep the session folder and free space before export.");
+       if(!practice&&new DriveInfo(Path.GetPathRoot(path)).AvailableFreeSpace<536870912L)throw new IOException("Low disk space. Keep the session folder and free space before export.");
       }
       polls++;status=game==null?"Waiting for SWTOR":"Recording";
       info=logs==null?"Telemetry only":(logs.owner==""?"Waiting for character":logs.owner)+"    /    "+(logs==null?0:logs.Events).ToString("N0")+" activations";
@@ -158,7 +165,7 @@ sealed class Session {
      // collection to cover the wait. Keep actual observation times in batches.
      var grace=Stopwatch.StartNew();if(inputs!=null)inputs.Join();
      Finish(ref cap,ref game,ref framesN,ref samples);
-     if(logs!=null && logs.Watching){
+     if(!practice&&logs!=null && logs.Watching){
       logs.EndAt(StopUtc);
       long before=logs.Lines;
       status="Finishing combat log";
@@ -177,28 +184,34 @@ sealed class Session {
    }
   }catch(Exception ex){problem="Recording interrupted. "+ex.Message;}
   try{
-   string inputSummary="Combat shortcuts  off";
+   long duration=Math.Max(0,(long)(((stop?StopUtc:DateTime.UtcNow)-first.utc).TotalSeconds));
+   if(practice){
+    status=problem==""?"Test complete":"Test interrupted";info="No session files or ZIP created.";
+    report=Volunteer.Report(true,duration,include,frame,parts,samples,framesN,logs,inputs,problem);
+    return;
+   }
+   string inputSummary="Combat keybinds  off";
    if(inputs!=null){
     try{
      status="Checking input timing";inputs.Export(path);
      int covered=inputs.fights.Count(f=>f.spans.Count>0);
      int actionPulls=inputs.fights.Count(f=>f.acts.Count>0);
-     inputSummary="Selected combat shortcuts  "+inputs.buttons.Length+"   |   Presses analysed (raw letter, modified Space and OEM key times excluded)  "+inputs.Saved+"   |   Inferred matches (by fold)  "+inputs.Inferred+"   |   Activations with matched presses  "+inputs.Matched;
-     inputSummary+=Environment.NewLine+"Combat entries  "+inputs.fights.Count+"   |   With owner actions  "+actionPulls+"   |   With shortcut coverage  "+covered;
-     if(covered==0)warning+="No shortcut coverage. Check combat log, focus and pause status. ";
+     inputSummary="Selected combat keybinds  "+inputs.buttons.Length+"   |   Presses analysed (raw letter, modified Space and OEM key times excluded)  "+inputs.Saved+"   |   Inferred matches (by fold)  "+inputs.Inferred+"   |   Activations with matched presses  "+inputs.Matched;
+     inputSummary+=Environment.NewLine+"Combat entries  "+inputs.fights.Count+"   |   With owner actions  "+actionPulls+"   |   With keybind coverage  "+covered;
+     if(covered==0)warning+="No keybind coverage. Check combat log, focus and pause status. ";
      inputSummary+=Environment.NewLine+"Left-click timing  "+(inputs.clicksEnabled?"on, "+inputs.ClickSaved+" sampled button downs":"off")+
       Environment.NewLine+"Ground activations  "+inputs.GroundCount+"   |   Possible repeat key  "+inputs.GroundKey+"   |   Possible click  "+inputs.GroundLeft+
       Environment.NewLine+"See ground_targets.csv. A selection is not a submission. Confirmations are candidates only. Check clock alignment before timing them.";
      inputSummary+=Environment.NewLine+"Activation clocks  "+inputs.alignment.aligned+" frame-aligned, "+inputs.alignment.uncheckedCount+" unverified raw, "+inputs.alignment.blocked+" suppressed. See input_clock.csv and input_alignment.csv."+
-      Environment.NewLine+"Shortcut pauses  "+inputs.PauseCount+"   |   Owner actions observed while paused  "+inputs.PausedActions+"   |   Capture warnings  "+inputs.Warnings+". See shortcut_status.csv.";
+      Environment.NewLine+"Keybind pauses  "+inputs.PauseCount+"   |   Owner actions observed while paused  "+inputs.PausedActions+"   |   Capture warnings  "+inputs.Warnings+". See shortcut_status.csv.";
      int emptyPulls=inputs.fights.Count(f=>f.acts.Count>=4&&f.spans.Count==0);
-     if(inputs.Paused||inputs.PausedActions>0||inputs.Warnings>0||emptyPulls>0)warning+="Check shortcut interruptions. "+emptyPulls+" active pulls without coverage. ";
+     if(inputs.Paused||inputs.PausedActions>0||inputs.Warnings>0||emptyPulls>0)warning+="Check keybind interruptions. "+emptyPulls+" active pulls without coverage. ";
      if(inputs.clockConflict.Count>0||inputs.alignment.blocked>0)warning+="Clock conflict. Affected log matches suppressed. ";
      if(inputs.alignment.uncheckedCount>0)warning+="Some input times use an unverified clock. ";
-     if(inputs.failed)warning+="Shortcut sampler interrupted. ";
+     if(inputs.failed)warning+="Keybind sampler interrupted. ";
      if(inputs.Saved==0)warning+="No combat presses. ";
      else if(inputs.Matched==0)warning+="No confident press matches. ";
-    }catch(Exception){inputSummary="Shortcut export incomplete. Disregard any partial input files.";warning+="Shortcut export incomplete. ";}
+    }catch(Exception){inputSummary="Keybind export incomplete. Disregard any partial input files.";warning+="Keybind export incomplete. ";}
    }
    if(include && (logs==null||logs.Events==0)) warning+="No activation events. ";
    if(!include)warning+="Telemetry only. ";
@@ -207,7 +220,7 @@ sealed class Session {
    if(logs!=null && (logs.Issues>0||logs.Skipped>0||logs.Fragments>0||logs.warning!=""))warning+="Check log continuity. ";
    if(problem!="")warning+="Interrupted. ";
    string summary=string.Join(Environment.NewLine,new[]{
-    "SWTOR Raid Timing 1.6.3  |  local session",
+    "SWTOR Raid Timing 1.6.4  |  local session",
     "Start UTC  "+first.utc.ToString("O",Csv.Inv),"End UTC  "+(stop?StopUtc:DateTime.UtcNow).ToString("O",Csv.Inv),
     "Late log rows recovered  "+late,"Incomplete final fragments  "+(logs==null?0:logs.Fragments),
     "Game segments  "+parts,"TCP polls with fresh RTT  "+samples,"Frame records  "+framesN,
@@ -220,10 +233,12 @@ sealed class Session {
     "Alacrity ratings are entered by the player. See setup.csv for each timestamped change.",
     "RTT and jitter are TCP estimates. Event UTC is reconstructed from the SWTOR clock. QPC is local to this PC."});
    File.WriteAllText(Path.Combine(path,"SUMMARY.txt"),summary,new UTF8Encoding(false));
+   try{report=Volunteer.Report(false,duration,include,frame,parts,samples,framesN,logs,inputs,warning);}
+   catch{report="Report unavailable. Check SUMMARY.txt before sharing."; }
    status="Creating ZIP";zip=Archive.Save(path,exportDirectory);
    info=warning.Length==0?"Recording saved. Open the ZIP folder to share.":warning.Trim();
    status=warning.Length==0?"ZIP ready":"ZIP ready • check coverage";
-  }catch(Exception ex){status="Export failed";problem="Session files retained. "+ex.Message;}
+  }catch(Exception ex){status=practice?"Test failed":"Export failed";problem=(practice?"No ZIP created. ":"Session files retained. ")+ex.Message;}
   finally{done=true;}
  }
 }

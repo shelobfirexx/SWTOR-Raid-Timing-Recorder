@@ -126,8 +126,12 @@ static class Evidence {
      Ground.Write(src,r.f,r.a,m.slot,m.reason,ground);
      reason="ground_target";ts=new Tap[0];
     }
-    else if(reason=="press_observed")src.Matched++;
-    else if(limited)ts=new Tap[0];
+    else{
+     src.Eligible++;
+     if(r.covered&&!unsafeClock&&!r.a.unsafeTime)src.Covered++;
+     if(reason=="press_observed")src.Matched++;
+     else if(limited)ts=new Tap[0];
+    }
     string first=ts.Length==0?"":Csv.Num((r.a.utc-ts.First().utc).TotalMilliseconds);
     string last=ts.Length==0?"":Csv.Num((r.a.utc-ts.Last().utc).TotalMilliseconds);
     results.WriteLine(Key(r)+","+r.f.number+","+r.a.line+","+Stamp(r.a.utc)+","+Csv.Cell(r.a.name)+","+fold+","+(r.f.queue<0?"":r.f.queue.ToString())+","+Width(r.f)+","+Slot(m.slot)+","+m.reason+","+reason+","+(limited?"1":"0")+","+(m.slot<0||reason=="ground_target"?"":ts.Length.ToString())+","+first+","+last);

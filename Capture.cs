@@ -62,17 +62,18 @@ class Capture:IDisposable {
     public Capture(int process,string output,bool wantFrames){
         pid=process;useFrames=wantFrames;
         dir=output;
-        Directory.CreateDirectory(dir);
+        if(dir!=null)Directory.CreateDirectory(dir);
         try {
             net=Open("network.csv","local_time,qpc,connection,ip_version,status,rtt_count,new_rtts,sample_ms,smoothed_ms,windows_rttvar_ms,jitter_ms,interval_mean_ms,retransmitted_packets_delta");
             frames=Open("frames.csv","local_time,qpc,swap_chain,ms_between_presents");
 
             state=Open("clock.csv","local_time,qpc,frequency_hz,connections,frame_rows");
-            diag=Open("diagnostics.txt","SWTOR Raid Timing 1.6.3  |  PresentMon 2.6.1  |  PID "+pid);
+            diag=Open("diagnostics.txt","SWTOR Raid Timing 1.6.4  |  PresentMon 2.6.1  |  PID "+pid);
             diag.AutoFlush=true;
         }catch{Dispose();throw;}
     }
     StreamWriter Open(string file,string head){
+        if(dir==null)return new StreamWriter(Stream.Null);
         var w=new StreamWriter(new FileStream(Path.Combine(dir,file),FileMode.CreateNew,FileAccess.Write,FileShare.Read),new UTF8Encoding(false));w.WriteLine(head);w.Flush();return w;
     }
     void Note(string s){lock(gate){if(diag!=null)diag.WriteLine(DateTime.Now.ToString("O")+" "+s);}}
@@ -138,7 +139,7 @@ class Capture:IDisposable {
                 prevCount=count;duration=0;frames.Flush();
             }
             net.Flush();state.Flush();
-            if(new DriveInfo(Path.GetPathRoot(dir)).AvailableFreeSpace<512L*1024*1024)throw new IOException("Less than 512 MB free. Capture stopped.");
+            if(dir!=null&&new DriveInfo(Path.GetPathRoot(dir)).AvailableFreeSpace<512L*1024*1024)throw new IOException("Less than 512 MB free. Capture stopped.");
         }
     }
     public void Dispose(){

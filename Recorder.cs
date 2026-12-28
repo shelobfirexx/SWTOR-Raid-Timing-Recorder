@@ -11,8 +11,8 @@ using System.Runtime.InteropServices;
 
 [assembly: AssemblyTitle("SWTOR Raid Timing")]
 [assembly: AssemblyProduct("SWTOR Raid Timing")]
-[assembly: AssemblyVersion("1.6.3.0")]
-[assembly: AssemblyFileVersion("1.6.3.0")]
+[assembly: AssemblyVersion("1.6.4.0")]
+[assembly: AssemblyFileVersion("1.6.4.0")]
 
 // A failure to open the folder is independent of the export result.
 internal static class FolderViewer {
@@ -71,7 +71,7 @@ sealed class ShortcutNotice:Form {
  internal bool IsPassive {get{return ShowWithoutActivation&&(CreateParams.ExStyle&0x08080020)==0x08080020;}}
 }
 
-sealed class Recorder : Form {
+sealed partial class Recorder : Form {
  Color bg=Color.FromArgb(14,24,38),card=Color.FromArgb(26,41,60),light=Color.FromArgb(232,240,250),muted=Color.FromArgb(176,195,211),mint=Color.FromArgb(96,227,199),amber=Color.FromArgb(255,202,123);
  Label title,elapsed,help,net,fps,log,saved,detail;
  TextBox nick,rating,disc,tag,level;
@@ -123,7 +123,7 @@ sealed class Recorder : Form {
   ResumeKey(paused&&inGame);
   if(notice!=null&&notice.Visible&&(!inGame||alert!=lastAlert||now>=hideNotice))notice.Hide();
   if(alert!=""){
-   string subject=paused?"Shortcuts paused":alert=="sampler_failed"||alert=="sampler_stalled"?"Shortcut capture stopped":"Check shortcut capture";
+   string subject=paused?"Keybinds paused":alert=="sampler_failed"||alert=="sampler_stalled"?"Keybind capture stopped":"Check keybind capture";
    string advice=CombatInput.Advice(alert,resumeRegistered);
    title.Text=subject;title.ForeColor=amber;help.Text=advice;help.ForeColor=amber;
    shortcutStatus.ForeColor=amber;
@@ -138,7 +138,7 @@ sealed class Recorder : Form {
      notice.Display(subject,advice);hideNotice=now+7*Stopwatch.Frequency;
     }catch{}
    }
-  }else if(lastAlert!=""){title.ForeColor=light;Text="SWTOR Raid Timing   /   1.6.3";}
+  }else if(lastAlert!=""){title.ForeColor=light;Text="SWTOR Raid Timing   /   1.6.4";}
   if(lastAlert!=alert)tray.Icon=alert==""?Icon:SystemIcons.Warning;
   lastAlert=alert;
  }
@@ -146,7 +146,7 @@ sealed class Recorder : Form {
   if(review.Length==0)return;
   using(var view=new Form{Text="Private binding review",StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(670,500),BackColor=bg,ForeColor=light,Font=Font}){
    view.Controls.Add(new TextBox{Multiline=true,ReadOnly=true,WordWrap=false,ScrollBars=ScrollBars.Both,Dock=DockStyle.Fill,BackColor=card,ForeColor=light,Lines=review});
-   view.Controls.Add(new Label{Text="Only you can see the shortcuts here. The ZIP uses button IDs. Check both halves and tell the organiser which ability matches to ignore. No corrections are sent automatically.",Padding=new Padding(12,8,12,6),ForeColor=mint,Dock=DockStyle.Top,Height=72});
+   view.Controls.Add(new Label{Text="Only you can see the keybinds here. The ZIP uses button IDs. Check both halves and tell the organiser which ability matches to ignore. No corrections are sent automatically.",Padding=new Padding(12,8,12,6),ForeColor=mint,Dock=DockStyle.Top,Height=72});
    view.ShowDialog(this);
   }
  }
@@ -159,7 +159,7 @@ sealed class Recorder : Form {
   }
  }
  void ShowChoice(){
-  shortcuts.Text="Combat shortcuts…";shortcuts.Enabled=raw.Checked;
+  shortcuts.Text="Combat keybinds…";shortcuts.Enabled=raw.Checked;
   shortcutStatus.Text=selected.Length==0?"Off   /   Optional, requires combat log":selected.Length+(captureLeft?" + left clicks":" approved")+"   /   Pause before typing";
   shortcutStatus.ForeColor=selected.Length==0?muted:mint;
  }
@@ -173,11 +173,11 @@ sealed class Recorder : Form {
   if(c==null){shortcuts.Enabled=false;return;}
   shortcuts.Enabled=pauseItem.Enabled&&!c.failed;
   bool paused=c.Paused;
-  shortcuts.Text=pauseItem.Text=paused?"Resume shortcuts":"Pause shortcuts";
+  shortcuts.Text=pauseItem.Text=paused?"Resume keybinds":"Pause keybinds";
   shortcutStatus.Text=c.status+"   /   "+c.Count+" seen";
   if(c.status.StartsWith("Sampling"))shortcutStatus.Text=c.status;
   shortcutStatus.ForeColor=paused||c.failed?amber:mint;
-  if(c.failed){pauseItem.Enabled=false;shortcutStatus.Text="Shortcut sampler stopped";}
+  if(c.failed){pauseItem.Enabled=false;shortcutStatus.Text="Keybind sampler stopped";}
  }
 
  bool manualFolder;
@@ -209,14 +209,14 @@ sealed class Recorder : Form {
   return Put(new CheckBox{Text=s,Checked=true,AutoSize=false,ForeColor=light,UseMnemonic=false,Font=new Font("Segoe UI",10)},24,y,566,24);
  }
  public Recorder(bool previewOnly=false){
-  Text="SWTOR Raid Timing   /   1.6.3";StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedSingle;
+  Text="SWTOR Raid Timing   /   1.6.4";StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedSingle;
   Font=new Font("Segoe UI",10);BackColor=bg;ForeColor=light;MaximizeBox=false;AutoScroll=true;
-  AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(614,709);
+  AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(614,751);
   Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath)??SystemIcons.Application;
-  L("SWTOR    /    RAID TIMING     •     1.6.3",24,17,370,22,9,mint,true);
+  L("SWTOR    /    RAID TIMING     •     1.6.4",24,17,370,22,9,mint,true);
   elapsed=L("00:00:00",445,34,145,38,16,light,true);elapsed.TextAlign=ContentAlignment.TopRight;
-  title=L("Ready to record",22,39,418,39,20,light,true);
-  help=L(Session.Admin?"Full timing enabled. Turn on SWTOR combat logging before starting.":"For TCP latency and jitter, close this app and use Run as administrator.",24,82,582,40,10,Session.Admin?muted:amber);
+  title=L("Recording setup",22,39,418,39,20,light,true);
+  help=L(Session.Admin?"Administrator mode. Use Check setup to verify available signals.":"Standard mode. Combat logs and keybinds work without elevation. Windows may limit TCP and frame data.",24,82,582,40,10,Session.Admin?muted:amber);
   nick=Field("Character or alias",24,124,192,32);rating=Field("Alacrity rating",230,124,145,8);
   level=Field("Level",389,124,65,3);level.Text="85";
   L("Queue (sec)",468,124,120,22,9,muted,true);
@@ -234,13 +234,13 @@ sealed class Recorder : Form {
   tips.SetToolTip(rating,"Enter the whole rating, without adding Zeal. Use 0 only if Details shows 0.");
   raw=Box("Include combat log from Start to Stop, with player names and IDs",283);
   frame=Box("Capture SWTOR frame times with bundled PresentMon",311);
-  shortcuts=B("Combat shortcuts…",24,343,187,(s,e)=>Configure());
+  shortcuts=B("Combat keybinds…",24,343,187,(s,e)=>Configure());
   shortcutStatus=L("",224,350,373,30,10,muted);ShowChoice();
   L("LIVE SIGNALS",24,401,146,23,9,mint,true);
-  detail=L(Session.Admin?"Administrator access":"Limited permissions",173,400,229,23,9,muted);
+  detail=L(Session.Admin?"Administrator access":"Standard mode",173,400,229,23,9,muted);
   ids=B("My button IDs",411,392,178,(s,e)=>ShowButtonIds());
   ids.Height=32;ids.ForeColor=mint;
-  tips.SetToolTip(ids,"View all approved shortcuts for the last run or a saved private list, even with no ability matches.");
+  tips.SetToolTip(ids,"View all approved keybinds for the last run or a saved private list, even with no ability matches.");
   net=Value(430,"TCP RTT / jitter");fps=Value(458,"Frame time");log=Value(486,"Combat log");saved=Value(514,"Saved rating");
   L("Local ZIP only. No uploads or game automation. Update setup after gear changes.",24,545,569,31,9,muted);
   action=B("Start recording",24,582,187,Action);action.BackColor=mint;action.ForeColor=bg;
@@ -253,13 +253,17 @@ sealed class Recorder : Form {
   reviewButton=B("Review matches",392,632,197,(s,e)=>Review());reviewButton.Visible=false;
   tips.SetToolTip(choose,"Optional. Choose the folder that contains the current SWTOR combat files.");
   raw.CheckedChanged+=(s,e)=>{if(run==null){if(!raw.Checked){selected=new Bind[0];captureLeft=false;}ShowChoice();DisplayFolder();}};
-  L("After chat closes, resume in the tray or press Ctrl+Alt+F10 in SWTOR.",24,678,570,24,9,muted);
+  setupCheck=B("Check setup",24,678,187,(s,e)=>Readiness());
+  practiceButton=B("30-second test",222,678,159,(s,e)=>StartRun(true));
+  preferences=B("Preferences",392,678,197,(s,e)=>Options());
+  if(!previewOnly)LoadOptions();
   DisplayFolder();
   if(previewOnly)return;
+  Shown+=(s,e)=>{if(autoCheck)CheckRelease();};
   Height=Math.Min(Height,Screen.FromControl(this).WorkingArea.Height-8);
   var menu=new ContextMenuStrip();
   menu.Items.Add("Show recorder",null,(s,e)=>RestoreWindow());menu.Items.Add("Show ZIPs",null,(s,e)=>OpenDir(ready));
-  pauseItem=new ToolStripMenuItem("Pause shortcuts"){Enabled=false};
+  pauseItem=new ToolStripMenuItem("Pause keybinds"){Enabled=false};
   pauseItem.Click+=(s,e)=>TogglePause();menu.Items.Add(pauseItem);
   menu.Items.Add("Exit",null,(s,e)=>Close());
   tray=new NotifyIcon{Icon=Icon,Text="SWTOR Raid Timing",ContextMenuStrip=menu,Visible=true};
@@ -319,6 +323,7 @@ sealed class Recorder : Form {
   try{if(run!=null&&!run.stop&&!run.done){run.Change(Plan());help.Text="Saving setup…";}}catch(Exception ex){Msg(ex.Message);}
  }
  void ControlsFor(bool active){
+  setupCheck.Enabled=practiceButton.Enabled=preferences.Enabled=!active;
   ids.Visible=!active;detail.Width=active?416:229;
   raw.Enabled=frame.Enabled=!active;save.Enabled=active;action.Enabled=true;
   action.Text=active?"Stop && create ZIP":"Start recording";action.BackColor=active?amber:mint;
@@ -327,26 +332,31 @@ sealed class Recorder : Form {
  }
  void Action(object s,EventArgs e){
   if(run!=null){StopRecording();return;}
-  if(busy)return;
+  StartRun(false);
+ }
+ void StartRun(bool test){
+  if(busy||run!=null)return;
   try{
-   var p=Plan();
+   var p=test?new Setup{player="Practice",level="85",rating="0",queue="",disc="",tag=""}:Plan();
    if(raw.Checked){
     DisplayFolder();
     if(LogLocation.Validate(logFolder)!="" && !ChooseLogs())return;
    }
-   if(!Session.Admin && MessageBox.Show(this,"Windows may block TCP and frame samples. To collect full timing, close this app and use Run as administrator with your own Windows account.\n\nContinue with limited access?","Limited access",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
-   ready="";
-   var next=new Session(p,raw.Checked,frame.Checked,logFolder);
-   if(raw.Checked&&selected.Length>0)next.inputs=new CombatInput(selected,()=>next.stop,()=>next.StopUtc,captureLeft);
-   lastMap=null;reviewButton.Visible=false;review=new string[0];run=next;lastAlert="";ControlsFor(true);help.ForeColor=muted;
+   if(!ConfirmRun(test,p))return;
+   if(!test)ready="";
+   var next=new Session(p,raw.Checked,frame.Checked,logFolder){practice=test};
+   if(raw.Checked&&selected.Length>0)next.inputs=new CombatInput(selected,next.StopRequested,()=>next.StopUtc,captureLeft);
+   if(!test){lastMap=null;review=new string[0];}
+   reviewButton.Visible=false;run=next;lastAlert="";ControlsFor(true);help.ForeColor=muted;
+   if(test){action.Text="End test";save.Enabled=false;}
    new Thread(run.Run){IsBackground=true,Name="Raid recorder"}.Start();RefreshSession();
   }catch(Exception ex){Msg(ex.Message);}
  }
- void StopRecording(){if(run==null)return;run.stop=true;action.Enabled=save.Enabled=false;action.Text="Saving…";}
+ void StopRecording(){if(run==null)return;run.stop=true;action.Enabled=save.Enabled=false;action.Text=run.practice?"Ending test…":"Saving…";}
  // .NET Framework NotifyIcon.Text throws above 63 UTF-16 code units.
  // Do not let the status balloon interrupt completion of a saved session.
  internal static string TrayText(Session s){
-  string suffix=s.inputs==null||s.stop||s.done?"":s.inputs.Paused?" • keys paused":" • shortcuts on";
+  string suffix=s.inputs==null||s.stop||s.done?"":s.inputs.Paused?" • keys paused":" • keybinds on";
   string text="SWTOR Raid Timing / "+s.status+suffix;
   return text.Length<=63?text:text.Substring(0,62)+"…";
  }
@@ -356,6 +366,7 @@ sealed class Recorder : Form {
   if(!s.stop)elapsed.Text=TimeSpan.FromSeconds((Clock.Now-s.started)/(double)Stopwatch.Frequency).ToString(@"hh\:mm\:ss");
   net.Text=s.net;fps.Text=s.frames;log.Text=s.log;saved.Text=s.savedRating+(s.applied>0?(s.savedZeal?"   /   Zeal +5%":"   /   Zeal off"):"")+
    (s.include?"   /   +25% procs: "+s.zealProcs:"   /   Proc detection off");
+  if(s.practice)saved.Text="Test only • setup will not be saved";
   if(!s.done)detail.Text=s.info;
   if(s.done){title.Text=s.status;detail.Text="Check the ZIP before sending it.";}
   else title.Text=s.stop&&s.status!="Finishing combat log"?"Saving recording…":s.status;
@@ -363,6 +374,16 @@ sealed class Recorder : Form {
   help.ForeColor=(s.problem!=""||s.log.Contains("Waiting")||s.status.Contains("check"))?amber:muted;
   net.ForeColor=s.net.StartsWith("Flow")?light:amber;log.ForeColor=s.log.StartsWith("Idle")||s.log.Contains("Waiting")?amber:light;
   tray.Text=TrayText(s);RefreshAlert(s);
+  if(s.practice){
+   if(lastAlert=="")title.Text=s.done?s.status:s.stop?"Ending test…":"Testing • "+Math.Max(0,30-(Clock.Now-s.started)/Stopwatch.Frequency)+"s left";
+   if(!s.stop&&!s.done&&lastAlert=="")help.Text="Start a fresh dummy fight in SWTOR. Pause before typing. No ZIP will be created.";
+   if(!s.done)return;
+   run=null;ControlsFor(false);ShowChoice();detail.Text="Test ended";help.Text=s.info;
+   reviewButton.Visible=review.Length>0;if(reviewButton.Visible)reviewButton.BringToFront();
+   if(closing){Close();return;}
+   if(!Visible)RestoreWindow();
+   ShowReport("Private test",s.report==""?s.problem:s.report,false);return;
+  }
   if(!s.done)return;
   ready=s.zip;run=null;ControlsFor(false);selected=new Bind[0];captureLeft=false;ShowChoice();
   if(s.inputs!=null){
@@ -376,13 +397,13 @@ sealed class Recorder : Form {
   if(closing){Close();return;}
   if(!Visible)RestoreWindow();
   if(s.problem!="")Msg(s.problem+"\n\n"+s.info);
-  if(ready!="")OpenDir(ready);
+  if(ready!="")ShowReport("Recording report",s.report,true);
  }
  void Recover(object sender,EventArgs e){
   if(run!=null||busy)return;
   string src=Archive.LatestPending();
   if(src==null){Msg("No unfinished sessions found.");return;}
-  if(MessageBox.Show(this,"Package saved files from "+Path.GetFileName(src)+"?\nThe ZIP may contain partial logs, shortcut timings and character IDs.","Recover session",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+  if(MessageBox.Show(this,"Package saved files from "+Path.GetFileName(src)+"?\nThe ZIP may contain partial logs, keybind timings and character IDs.","Recover session",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
   busy=true;recover.Enabled=action.Enabled=false;title.Text="Recovering…";
   ThreadPool.QueueUserWorkItem(x=>{
    string err="";try{ready=Archive.Save(src,Archive.Zips);}catch(Exception ex){err=ex.Message;}
@@ -395,7 +416,7 @@ sealed class Recorder : Form {
    if(run!=null){
     e.Cancel=true;
     if(closing)return;
-    if(!run.stop&&MessageBox.Show(this,"Stop recording, save a ZIP and exit?","SWTOR Raid Timing",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+    if(!run.stop&&MessageBox.Show(this,run.practice?"End the test and exit?":"Stop recording, save a ZIP and exit?","SWTOR Raid Timing",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
     closing=true;StopRecording();return;
    }
   }

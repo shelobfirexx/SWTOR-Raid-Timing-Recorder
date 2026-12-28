@@ -9,7 +9,7 @@ using System.Globalization;
 
 static class InputChecks {
  static int n;
- static void Test(bool ok,string msg){if(!ok)throw new Exception("Shortcut test failed: "+msg);n++;}
+ static void Test(bool ok,string msg){if(!ok)throw new Exception("Keybind test failed: "+msg);n++;}
  static DateTime start=new DateTime(2026,12,23,14,0,0,DateTimeKind.Utc);
  static Clock Fake(DateTime t){return new Clock{q=(long)((t-start).TotalSeconds*Stopwatch.Frequency),utc=t};}
  static string Dir(string root,string name){var d=Path.Combine(root,name);Directory.CreateDirectory(d);return d;}
@@ -127,7 +127,7 @@ static class InputChecks {
   using(var stream=new MemoryStream(Encoding.UTF8.GetBytes(bar))){
    var imported=Bind.Parse(stream,out skip);
    Test(imported.Length==12&&imported.All(x=>x.Letter&&x.Key!=90),"12 letters, chat excluded");
-   Test(Input(imported).buttons.Length==12,"all imported shortcuts accepted");
+   Test(Input(imported).buttons.Length==12,"all imported keybinds accepted");
   }
   Test(!preset.Any(x=>x.Letter),"no preset letters");
   var m=Input(new Bind(392),new Bind(393),new Bind(6*8));
@@ -149,10 +149,10 @@ static class InputChecks {
   Test(!m.Step(Fake(start.AddSeconds(9)),ok,forbidden),"stale combat gate");
   m.Observe("p","1",start.AddMilliseconds(50),3,"exit","","");
   Test(!m.Step(Fake(start.AddSeconds(10)),ok,forbidden),"exit");
-  string d=Dir(root,"shortcut-confirmed");m.Export(d);
+  string d=Dir(root,"keybind-confirmed");m.Export(d);
   var map=new ButtonMap("Raid-20261226-120000-Test-aabbcc",m.buttons);
   string firstId=File.ReadLines(Path.Combine(d,"presses.csv")).Skip(1).First().Split(',')[2];
-  Test(m.Matched==0&&map.Count==3,"no recognised abilities required to show shortcut list");
+  Test(m.Matched==0&&map.Count==3,"no recognised abilities required to show keybind list");
   Test(map.Shortcut(int.Parse(firstId.Substring(1))-1)=="Shift + "+Bind.Label(49),"actual first exported button ID matches private list");
   Test(Enumerable.Range(0,map.Count).Any(i=>map.Shortcut(i)=="Mouse 5"),"mouse label available");
   // Even a protected local list accidentally placed in the session directory
@@ -214,8 +214,8 @@ static class InputChecks {
   late.Observe("p","1",start.AddSeconds(1),2,"ability","1","Skill");
   late.Observe("p","1",start.AddSeconds(1.2),3,"exit","","");
   var after=Dir(root,"post");late.Export(after);
-  Test(late.Saved==1&&late.Matched==0&&File.ReadAllLines(Path.Combine(after,"press_evidence.csv")).Last().Contains("no_match_observed"),"post-activation shortcut never credited");
-  Console.WriteLine("Shortcut checks passed: "+n);
+  Test(late.Saved==1&&late.Matched==0&&File.ReadAllLines(Path.Combine(after,"press_evidence.csv")).Last().Contains("no_match_observed"),"post-activation keybind never credited");
+  Console.WriteLine("Keybind checks passed: "+n);
  }
  // Offline combat state regression. Only artificial shortcut states are supplied.
  static void PullBoundaries(string root){

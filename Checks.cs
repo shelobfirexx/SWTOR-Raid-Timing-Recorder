@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -68,7 +68,7 @@ class Checks {
    File.AppendAllText(zp,hitZ.Replace("#123","#456")+hitZ.Replace("[=]","[@Other#456|x]")+hitZ.Replace("9112598","9112610")+hitZ.Replace("945477","945479")+hitZ.Substring(0,45));
    zlog.Poll(clock,true);Check(zlog.ZealApplies==0,"ignore pre-start, companion, others and non-apply rows");
    File.AppendAllText(zp,hitZ.Substring(45).Replace("Alacrity Boost","Bonus"));zlog.Poll(clock,false);
-   Check(zlog.ZealApplies==1,"localised partial proc without shortcut consent");
+   Check(zlog.ZealApplies==1,"localised partial proc without keybind consent");
    File.AppendAllText(zp,endZ.Replace("[=]","[@Player#123|x]"));zlog.Poll(clock,true);
    Check(zlog.ZealRemoves==1,"explicit player target");
    zlog.EndAt(DateTime.UtcNow.AddDays(-2));File.AppendAllText(zp,hitZ);zlog.Poll(clock,false);
@@ -135,13 +135,13 @@ class Checks {
     empty.stop=true;empty.Run();
     Check(empty.done&&empty.problem==""&&File.Exists(empty.zip),"empty session ZIP "+mode);
     icon.Text=Recorder.TrayText(empty);
-    Check(icon.Text.Contains("ZIP ready")&&icon.Text.Contains("check coverage")&&!icon.Text.Contains("shortcuts on")&&!icon.Text.Contains("keys paused"),"finished tooltip "+mode);
+    Check(icon.Text.Contains("ZIP ready")&&icon.Text.Contains("check coverage")&&!icon.Text.Contains("keybinds on")&&!icon.Text.Contains("keys paused"),"finished tooltip "+mode);
     using(var emptyArchive=ZipFile.OpenRead(empty.zip)){
      using(var r=new StreamReader(emptyArchive.GetEntry("SUMMARY.txt").Open())){
       string summary=r.ReadToEnd();
       Check(summary.Contains(mode==0?"Telemetry only":"No activation events")&&(mode<2||summary.Contains("No combat presses")),"empty coverage summary "+mode);
      }
-     Check((emptyArchive.GetEntry("presses.csv")!=null)==(mode>=2),"shortcut opt in "+mode);
+     Check((emptyArchive.GetEntry("presses.csv")!=null)==(mode>=2),"keybind opt in "+mode);
     }
    }
   }
@@ -176,7 +176,7 @@ class Checks {
    icon.Text=Recorder.TrayText(noPress);
    var summary=r.ReadToEnd();
    Check(icon.Text.Contains("ZIP ready")&&summary.Contains("No combat presses")&&!summary.Contains("No activation events"),"activations without presses");
-   Check(summary.Contains("With shortcut coverage  0")&&summary.Contains("No shortcut coverage."),"no coverage labelled separately from no matching presses");
+   Check(summary.Contains("With keybind coverage  0")&&summary.Contains("No keybind coverage."),"no coverage labelled separately from no matching presses");
   }
   using(var zz=ZipFile.OpenRead(running.zip)){
    using(var rr=new StreamReader(zz.Entries.Single(x=>x.FullName.StartsWith("combat/")).Open())){
@@ -205,7 +205,7 @@ class Checks {
   result=FolderViewer.Show(input,"",x=>{throw new UnauthorizedAccessException();});
   Check(result.Contains(input) && !result.Contains("saved successfully"),"log folder launch failure gives correct path");
   using(var arc=ZipFile.OpenRead(running.zip)){
-   Check(arc.GetEntry("presses.csv")==null && arc.GetEntry("coverage.csv")==null&&arc.GetEntry("press_evidence.csv")==null&&arc.GetEntry("ability_matches.csv")==null,"shortcuts off by default");
+   Check(arc.GetEntry("presses.csv")==null && arc.GetEntry("coverage.csv")==null&&arc.GetEntry("press_evidence.csv")==null&&arc.GetEntry("ability_matches.csv")==null,"keybinds off by default");
    Check(arc.GetEntry("timeline.csv")!=null && arc.GetEntry("SUMMARY.txt")!=null,"clock and summary");
    Check(arc.GetEntry("cadence.csv")==null && !File.Exists(Path.Combine(running.path,"cadence.csv")),"no live effect data");
    using(var summary=new StreamReader(arc.GetEntry("SUMMARY.txt").Open())){
@@ -297,14 +297,14 @@ class Checks {
    var h=form.Handle;foreach(System.Windows.Forms.Control x in form.Controls){h=x.Handle;}
    form.PerformLayout();
    var rows=form.Controls.OfType<System.Windows.Forms.ListView>().Single().Items;
-   Check(rows.Count==all.Length&&rows[1].Text=="B02"&&rows[1].SubItems[1].Text=="Shift + Ctrl + A","all shortcut rows, correct order");
+   Check(rows.Count==all.Length&&rows[1].Text=="B02"&&rows[1].SubItems[1].Text=="Shift + Ctrl + A","all keybind rows, correct order");
    using(var bmp=new System.Drawing.Bitmap(form.Width,form.Height)){
     form.DrawToBitmap(bmp,new System.Drawing.Rectangle(0,0,form.Width,form.Height));
     bmp.Save(Path.Combine(root,"private-view.png"),System.Drawing.Imaging.ImageFormat.Png);
    }
    var filter=form.Controls.OfType<System.Windows.Forms.TextBox>().Single();
    filter.Text="b05";Check(rows.Count==1&&rows[0].SubItems[1].Text=="Mouse 4","search by ID preserves order");
-   filter.Text="mouse";Check(rows.Count==1&&rows[0].Text=="B05","search by shortcut preserves order");
+   filter.Text="mouse";Check(rows.Count==1&&rows[0].Text=="B05","search by keybind preserves order");
    Check(!Directory.Exists(folder),"review and search do not write files");
   }
   local.Save(folder);
@@ -340,12 +340,12 @@ class Checks {
 
   }
   System.Windows.Forms.Application.EnableVisualStyles();
-  GroundChecks.UI();MapChecks(root);Console.WriteLine("Button ID checks passed. Total recorder checks including button IDs: "+n);
+  GroundChecks.UI();VolunteerChecks.Test(root);MapChecks(root);Console.WriteLine("Button ID checks passed. Total recorder checks including button IDs: "+n);
   using(var preview=new Quickbars(new[]{new Bind(392),new Bind(393),new Bind(392+2)})){
    var h=preview.Handle;foreach(System.Windows.Forms.Control x in preview.Controls){h=x.Handle;}preview.PerformLayout();
    using(var image=new System.Drawing.Bitmap(preview.Width,preview.Height)){
     preview.DrawToBitmap(image,new System.Drawing.Rectangle(0,0,preview.Width,preview.Height));
-    image.Save(Path.Combine(root,"shortcuts.png"),System.Drawing.Imaging.ImageFormat.Png);
+    image.Save(Path.Combine(root,"keybinds.png"),System.Drawing.Imaging.ImageFormat.Png);
    }
   }
   using(var panel=new Recorder(true)){
@@ -363,5 +363,6 @@ class Checks {
   }
  }
 }
+
 
 

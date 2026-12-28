@@ -1,4 +1,4 @@
-// Optional offline replay of a single-owner, single-file pilot ZIP.
+﻿// Optional offline replay of a single-owner, single-file pilot ZIP.
 // The test log contains only an artificial owner and nonidentifying event IDs.
 // No keyboard, process or focus API is used. Arrival groups come from batches.csv.
 using System;

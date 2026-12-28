@@ -57,11 +57,11 @@ sealed partial class CombatInput {
  }
  internal static string Advice(string alert,bool hotkey){
   switch(alert){
-   case "paused":return hotkey?"After chat closes press Ctrl+Alt+F10 or use Resume shortcuts.":"After chat closes choose Resume shortcuts in the tray or recorder.";
-   case "sampler_failed":case "sampler_stalled":return "Save this recording and start a new one. Check your shortcut selection.";
+   case "paused":return hotkey?"After chat closes press Ctrl+Alt+F10 or use Resume keybinds.":"After chat closes choose Resume keybinds in the tray or recorder.";
+   case "sampler_failed":case "sampler_stalled":return "Save this recording and start a new one. Check your keybind selection.";
    case "no_combat_gate":return "Owner actions detected outside capture. Check the log and the next pull.";
-   case "no_presses":return "Actions continue without approved presses. Check your selected shortcuts.";
-   case "no_coverage":return "Check game focus, combat logging and your shortcut selection.";
+   case "no_presses":return "Actions continue without approved presses. Check your selected keybinds.";
+   case "no_coverage":return "Check game focus, combat logging and your keybind selection.";
    case "stale_log":return "No recent combat rows. Check the game log if you are still fighting.";
    default:return "";
   }

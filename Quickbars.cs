@@ -45,7 +45,7 @@ sealed class Bind {
  public bool MatchedOnly {get{return Letter||Key==32||Oem.Contains(Key);}}
  public static bool Valid(int c){return c>0 && c!=32*8 && Allowed.Contains(c>>3);}
  public Bind(int c,string name=""){
-  if(!Valid(c))throw new ArgumentException("Unsupported shortcut.");
+  if(!Valid(c))throw new ArgumentException("Unsupported keybind.");
   code=c;ability=name.Trim();
  }
  // Translate a synthetic unmodified key only. No live keyboard state or typed text.
@@ -139,7 +139,7 @@ sealed class Quickbars : Form {
  void UpdateCount(){
   var list=chosen.Items.Cast<Bind>();
   var letters=list.Where(b=>b.Letter).Select(b=>b.Key).Distinct().Count();
-  note.Text=chosen.Items.Count+" shortcuts / "+letters+" letters";
+  note.Text=chosen.Items.Count+" keybinds / "+letters+" letters";
   note.ForeColor=mint;
   agree.Checked=false;confirm.Enabled=false;
   agree.Enabled=left.Enabled=chosen.Items.Count>0;
@@ -216,10 +216,10 @@ sealed class Quickbars : Form {
   }
  }
  public Quickbars(Bind[] previous,bool previousLeft=false){
-  Text="Choose combat shortcuts";StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.FixedDialog;
+  Text="Choose combat keybinds";StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.FixedDialog;
   BackColor=dark;ForeColor=Color.White;Font=new Font("Segoe UI",10);MinimizeBox=MaximizeBox=false;
   AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;AutoScroll=true;ClientSize=new Size(684,697);
-  L("Combat shortcuts",22,14,635,38).Font=new Font("Segoe UI",16,FontStyle.Bold);
+  L("Combat keybinds",22,14,635,38).Font=new Font("Segoe UI",16,FontStyle.Bold);
   L("Review the list and remove non-combat buttons. Sampling requires foreground SWTOR and combat events. Enter or / pauses. Resume after chat via tray or Ctrl+Alt+F10.",24,57,632,51);
   var groups=new ComboBox();
   foreach(var c in new[]{groups,mods}){c.DropDownStyle=ComboBoxStyle.DropDownList;c.FlatStyle=FlatStyle.Flat;c.ForeColor=dark;c.BackColor=Color.White;}
@@ -232,7 +232,7 @@ sealed class Quickbars : Form {
    if(added.Length==0){MessageBox.Show(this,"Select Shift, Ctrl or Alt for Space. Plain Space is excluded.");return;}
    foreach(var b in added)Add(b);
   });
-  var info=L("40 shortcuts across 4 rows",24,173,251,26);
+  var info=L("40 keybinds across 4 rows",24,173,251,26);
   Action sync=()=>{mods.Enabled=groups.SelectedIndex!=0;mods.Visible=mods.Enabled;info.Visible=!mods.Enabled;};
 
   groups.SelectedIndexChanged+=(o,e)=>sync();sync();
@@ -251,7 +251,7 @@ sealed class Quickbars : Form {
   ground.Items.AddRange(Ground.Labels);ground.SelectedIndex=0;
   Style(new Button(),"Set on selected",500,464,160,()=>{
    int pos=chosen.SelectedIndex;
-   if(pos<0){MessageBox.Show(this,"Choose a shortcut in the list first.");return;}
+   if(pos<0){MessageBox.Show(this,"Choose a keybind in the list first.");return;}
    var old=(Bind)chosen.Items[pos];string label=ground.SelectedIndex==0?"":ground.Text;
    if(label!=""&&chosen.Items.Cast<Bind>().Any(b=>b.code!=old.code&&b.ability==label)){MessageBox.Show(this,"This ability is already assigned. Clear its other assignment first.");return;}
    chosen.Items[pos]=new Bind(old.code,label);UpdateCount();
@@ -265,7 +265,7 @@ sealed class Quickbars : Form {
   agree.CheckedChanged+=(s,e)=>confirm.Enabled=agree.Checked&&chosen.Items.Count>0;
   Style(new Button(),"Turn off",24,641,128,()=>{DialogResult=DialogResult.OK;});
   Style(new Button(),"Cancel",335,641,118,()=>DialogResult=DialogResult.Cancel);
-  Style(confirm,"Use these shortcuts",462,641,198,()=>{Result=chosen.Items.Cast<Bind>().ToArray();CaptureLeft=left.Checked;DialogResult=DialogResult.OK;});
+  Style(confirm,"Use these keybinds",462,641,198,()=>{Result=chosen.Items.Cast<Bind>().ToArray();CaptureLeft=left.Checked;DialogResult=DialogResult.OK;});
   confirm.BackColor=mint;confirm.ForeColor=dark;
   foreach(var b in previous)Add(b);UpdateCount();left.Checked=previousLeft&&left.Enabled;
   Shown+=(s,e)=>{var area=Screen.FromControl(this).WorkingArea;if(Height>area.Height){

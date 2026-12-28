@@ -1,14 +1,23 @@
-﻿# SWTOR Raid Timing Recorder 1.6.3
+# SWTOR Raid Timing Recorder 1.6.4
 
 A Windows x64 recorder for comparing ability timing across raid perspectives. It collects local timing data for SWTORSim research. There is no automatic upload. The Windows build is unsigned.
 
-[Windows x64 player ZIP](https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/releases/download/v1.6.3/SWTOR-Raid-Timing-1.6.3-Players.zip) · [All releases](https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/releases) · [Read the player instructions](START%20HERE.txt) · [Raid leader and analysis guide](LEADER.md)
+[Windows x64 player ZIP](https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/releases/download/v1.6.4/SWTOR-Raid-Timing-1.6.4-Players.zip) · [All releases](https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/releases) · [Read the player instructions](START%20HERE.txt) · [Raid leader and analysis guide](LEADER.md)
+
+## Changes in 1.6.4
+
+- **Check setup** inspects game status, recent log activity, settings and storage. Run a **30-second test** on a training dummy to see actual samples and detected keybinds. No test ZIP is created.
+- Review the exact capture choices before starting. Standard mode supports logs and keybinds. Administrator access is optional for additional timing data.
+- The recording report separates keybind coverage from matched activations and flags interruptions. Choose **Show ZIPs** after reviewing the report.
+- Preferences can remember numeric setup and Zeal. A separate opt-in GitHub version check only offers a link. Both options default to off. Keybind permission is never restored.
+
+Read the [privacy and verification guide](PRIVACY.md) before participating. The programme does not upload recordings.
 
 ## Changes in 1.6.3
 
-Keep frame timing enabled to check the game clock against local presentations at export. The recorder preserves the original combat log, records both timestamps for matching, and suppresses unresolved clock conflicts. Corrected activation times must have local frame coverage. The recorder skips matches in frame gaps longer than 250 ms and beyond the last frame in a fitted window. A long gap in shortcut capture no longer consumes an entire half of the association test.
+Keep frame timing enabled to check the game clock against local presentations at export. The recorder preserves the original combat log, records both timestamps for matching, and suppresses unresolved clock conflicts. Corrected activation times must have local frame coverage. The recorder skips matches in frame gaps longer than 250 ms and beyond the last frame in a fitted window. A long gap in keybind capture no longer consumes an entire half of the association test.
 
-Shortcut interruptions produce a persistent tray warning, sound and recurring reminders, including a brief passive desktop notice in game. After closing chat, use **Ctrl+Alt+F10** while SWTOR is in front or choose **Resume shortcuts**. Shortcut capture remains optional. The ZIP includes capture transitions and pause reasons when enabled. The monitor cannot recover missed input. Look in SUMMARY.txt and shortcut_status.csv before interpreting a gap.
+Keybind interruptions produce a persistent tray warning, sound and recurring reminders, including a brief passive desktop notice in game. After closing chat, use **Ctrl+Alt+F10** while SWTOR is in front or choose **Resume keybinds**. Keybind capture remains optional. The ZIP includes capture transitions and pause reasons when enabled. The monitor cannot recover missed input. Look in SUMMARY.txt and shortcut_status.csv before interpreting a gap.
 
 ## Changes in 1.6.2
 
@@ -24,11 +33,11 @@ Quickbar XML imports now accept more punctuation and ISO keys, arrows, Home, End
 
 Read the player instructions before running the program. Combat log and frame capture are enabled by default. Combat logs may identify other players. Review each session ZIP privately. **Do not post session ZIPs, combat logs or keybinding files in this repository or in issues.**
 
-Combat shortcut timing is optional and off by default. Review the selection for each session. Pause before typing in game. A selected button can register during chat if the automatic pause misses it. The export omits raw letter, modified Space and OEM key press rows, but inferred matches can disclose timings. Other selected buttons can have unmatched presses in the ZIP.
+Combat keybind timing is optional and off by default. Review the selection for each session. Pause before typing in game. A selected button can register during chat if the automatic pause misses it. The export omits raw letter, modified Space and OEM key press rows, but inferred matches can disclose timings. Other selected buttons can have unmatched presses in the ZIP.
 
 ## Optional left-click timing
 
-Under Combat shortcuts, add the shortcuts you use and opt in to left-click timing separately. Review consent again after changes. The ZIP can include timestamps for all monitored combat clicks, including unrelated ones. No mouse positions or movement are collected. The first key can open a targeting circle. [Ground.cs](Ground.cs) separates it from a possible second key or click. Uncertain cases stay unresolved. The leader guide covers interpretation and clock alignment.
+Under Combat keybinds, add the keybinds you use and opt in to left-click timing separately. Review consent again after changes. The ZIP can include timestamps for all monitored combat clicks, including unrelated ones. No mouse positions or movement are collected. The first key can open a targeting circle. [Ground.cs](Ground.cs) separates it from a possible second key or click. Uncertain cases stay unresolved. The leader guide covers interpretation and clock alignment.
 
 ## Zeal guild perk
 
@@ -36,7 +45,7 @@ Tick the +5% checkbox only when the passive applies. With combat log capture ena
 
 ## Verify a prediction privately
 
-After stopping, open **My button IDs** to see the approved shortcuts for the recording. IDs change each run. Choose **Save on this PC** before exiting or starting again if you want to keep the list for later. The optional copy uses Windows user protection. No key names go into the shared ZIP. See [ButtonMap.cs](ButtonMap.cs) for the private list and [Session.cs](Session.cs) for the ZIP allowlist.
+After stopping, open **My button IDs** to see the approved keybinds for the recording. IDs change each run. Choose **Save on this PC** before exiting or starting again if you want to keep the list for later. The optional copy uses Windows user protection. No key names go into the shared ZIP. See [ButtonMap.cs](ButtonMap.cs) for the private list and [Session.cs](Session.cs) for the ZIP allowlist.
 
 ## Review the code
 
@@ -63,8 +72,8 @@ Get-FileHash .\SWTOR-Raid-Timing.exe -Algorithm SHA256
 
 | Locally built file | SHA-256 |
 | --- | --- |
-| Player ZIP | `7295dbd0779ac4f2423fde3ea69d14fef649e17b332f2d735227500f80991aea` |
-| Extracted recorder EXE | `bf551d8f151dbded2617f99c84a6460126ac3236a5dddd9646d82ddfe9131a3a` |
+| Player ZIP | `20f9220f4fa548aee778015f0ba28f3bef8a43b76a8419757dbdfd8d77e9c695` |
+| Extracted recorder EXE | `e52956b8cdcaaef79c7aabfc94f1fbce281e1e14df461f593c6915a03ee1be05` |
 
 These hashes identify the distributed files. They do not establish that a binary was built from a particular source tree. Independent reviewers can build and run their own copy. 
 
@@ -81,4 +90,4 @@ python .\package.py .\dist
 
 The build checks the SHA-256 of the bundled Intel PresentMon helper before embedding it. See [PresentMon-LICENSE.txt](PresentMon-LICENSE.txt). The helper is a third-party binary. Its source is outside this repository.
 
-The expected offline results are 116 recorder checks, 145 shortcut checks, 113 ground timing checks, 29 clock and interruption checks and 21 Python tests. No private replays are required. French key legends and wheel input were tested with synthetic examples. No live raid validation is included.
+The expected offline results are 116 recorder checks, 145 keybind checks, 113 ground timing checks, 29 clock and interruption checks, 23 volunteer workflow checks and 21 Python tests. No private replays are required. French key legends and wheel input were tested with synthetic examples. No live raid validation is included.

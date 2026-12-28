@@ -1,4 +1,4 @@
-SWTOR RAID TIMING  1.6.4   |   WINDOWS x64
+SWTOR RAID TIMING  1.6.5   |   WINDOWS x64
 WHAT THIS RECORDS AND WHY
 
 We're studying how alacrity affects the time between abilities so SWTORSim
@@ -71,12 +71,19 @@ Resume keybinds in the tray or recorder. A new fight keeps the pause.
 The hotkey is only registered during a pause with SWTOR in front. If it is
 unavailable, use the tray. Check that the press count increases in combat.
 
-IF YOU SEE A WARNING
+KEYBIND NOTIFICATIONS
 
-The recorder shows a warning icon, requests a Windows sound and repeats
-the reminder every 45 seconds while the problem persists. In SWTOR it
-also tries to show a short click-through desktop banner. Fullscreen,
-notification and sound settings may hide alerts. Check between pulls.
+Choose Preferences > Keybind notifications before recording and save.
+* Quiet (default) warns once per sampler failure or stale combat log.
+* Normal also warns about missing presses and gives one silent reminder
+  per chat guard pause after 15 seconds of foreground combat with recent
+  ability activity. A manual pause does not trigger this reminder.
+* Silent keeps status in the recorder and tray without sounds or banners.
+
+There are no repeated timed alerts. Switching windows is silent. Returning
+restores eligible sampling after focus loss alone. After chat or a manual
+pause, always resume explicitly. All modes keep the same privacy safeguards
+and record interruptions. Fullscreen can hide banners. Check between pulls.
 If approved presses stop while abilities continue, check your keybind
 list, focus, log and pause status. If the sampler has failed, stop and save,
 then start a fresh session. Other data can still be useful.
@@ -99,7 +106,7 @@ PREFERENCES AND UPDATES
 
 Preferences can save your current rating, level, queue and Zeal on this PC. Verify them after changing gear or character. Save again to update them. Keybinds, aliases and consent are never restored from preferences. An optional update check contacts GitHub when enabled and once at launch. GitHub sees your IP address. No recordings or player data are sent. Nothing is installed automatically. Both choices start off. Untick and save to forget them.
 
-Read the privacy and verification guide at https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/blob/v1.6.4/PRIVACY.md
+Read the privacy and verification guide at https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/blob/v1.6.5/PRIVACY.md
 
 BEFORE THE FIRST PULL
 

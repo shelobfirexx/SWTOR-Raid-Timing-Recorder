@@ -11,6 +11,14 @@ static class VolunteerChecks {
   Verify(Volunteer.Writable(dir)&&Directory.GetFiles(dir).Length==0,"writable folder leaves no probe");
   var file=Path.Combine(dir,"options.txt");
   Verify(!PlayerOptions.Read(file).updates&&!PlayerOptions.Read(file).remember,"default offline");
+  File.WriteAllText(file,"1|0|2157|85|3|1");
+  Verify(PlayerOptions.Read(file).mode==NoticeMode.Quiet&&PlayerOptions.Read(file).remember,"legacy defaults to quiet");
+  foreach(NoticeMode mode in new[]{NoticeMode.Normal,NoticeMode.Silent}){
+   new PlayerOptions{mode=mode}.Save(file);
+   var v=PlayerOptions.Read(file);Verify(v.mode==mode&&!v.remember&&!v.updates,"independent notification choice");
+  }
+  File.WriteAllText(file,"1|1|||||3");
+  Verify(PlayerOptions.Read(file).mode==NoticeMode.Quiet&&!PlayerOptions.Read(file).updates,"reject invalid mode");
   var opt=new PlayerOptions{remember=true,updates=true,rating="2,157",queue=3,level="85",zeal=true};
   opt.Save(file);var loaded=PlayerOptions.Read(file);
   Verify(loaded.rating=="2157"&&loaded.level=="85"&&loaded.queue==3&&loaded.zeal&&loaded.updates,"saved setup");

@@ -5,7 +5,9 @@ using System.IO;
 using System.Threading;
 
 // State transitions contain no key codes, coordinates, text or window names.
-// All fields other than the worker heartbeat are protected by CombatInput.gate.
+// Worker heartbeat uses Interlocked. The UI owns workerNotified. Other state uses gate.
+enum NoticeMode { Quiet, Normal, Silent }
+
 sealed partial class CombatInput {
  internal readonly InputClock alignment=new InputClock();
  readonly List<string> changes=new List<string>();
@@ -32,6 +34,7 @@ sealed partial class CombatInput {
   if(pause==value)return;
   pause=value;active=null;QuietReset();
   if(pause)PauseCount++;
+  chatPause=value&&cause=="chat_guard_pause";pauseNotified=false;pauseFight=null;
   status=pause?"Paused • resume after typing":"Waiting for combat";
   State(now,value?cause:"resumed");
  }
@@ -66,8 +69,42 @@ sealed partial class CombatInput {
    default:return "";
   }
  }
- internal static bool Notify(string alert,string previous,long now,long due){
-  return alert!=""&&(alert!=previous||now>=due);
+ // Delivery never suppresses status or exported evidence.
+ bool chatPause,pauseNotified,workerNotified,logNotified,pressNotified;
+ Fight pauseFight,logFight,pressFight;
+ long pauseStart,focusReturnedAt;
+ bool away;
+ internal bool Notify(NoticeMode mode,string alert,bool foreground,DateTime now,long q){
+  if(mode==NoticeMode.Silent)return false;
+  // A stalled worker can hold gate. Do not block the UI to report it.
+  if(alert=="sampler_failed"||alert=="sampler_stalled"){
+   if(!foreground||workerNotified)return false;
+   workerNotified=true;return true;
+  }
+  workerNotified=false;
+  if(!Monitor.TryEnter(gate,10))return false;
+  try{
+   if(current!=logFight||(now-lastReceipt).TotalSeconds<=8){logNotified=false;logFight=current;}
+   if(current!=pressFight||quietActions==0){pressNotified=false;pressFight=current;}
+   bool live=current!=null&&foreground&&(now-lastReceipt).TotalSeconds<=8;
+   if(!live||!pause||!chatPause)pauseFight=null;
+   if(!foreground){away=true;return false;}
+   if(away){focusReturnedAt=q;away=false;}
+   if(current==null)return false;
+   if(alert=="stale_log"&&stale&&!logNotified){logNotified=true;return true;}
+   if(mode!=NoticeMode.Normal||!live)return false;
+   if(alert=="paused"&&pause&&chatPause&&!pauseNotified){
+    if(current!=pauseFight){pauseFight=current;pauseStart=q;}
+    if(q-pauseStart<15*Stopwatch.Frequency||current.acts.Count==0||
+       (now-current.acts[current.acts.Count-1].seen).TotalSeconds>8)return false;
+    pauseNotified=true;return true;
+   }
+   if(alert=="no_presses"&&active!=null&&!pressNotified&&
+      (focusReturnedAt==0||q-focusReturnedAt>=15*Stopwatch.Frequency)){
+    pressNotified=true;return true;
+   }
+   return false;
+  }finally{Monitor.Exit(gate);}
  }
  void SaveStatus(string path){
   if(failed)State(DateTime.UtcNow,"sampler_failed");

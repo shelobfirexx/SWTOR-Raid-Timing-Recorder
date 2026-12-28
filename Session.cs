@@ -220,7 +220,7 @@ sealed class Session {
    if(logs!=null && (logs.Issues>0||logs.Skipped>0||logs.Fragments>0||logs.warning!=""))warning+="Check log continuity. ";
    if(problem!="")warning+="Interrupted. ";
    string summary=string.Join(Environment.NewLine,new[]{
-    "SWTOR Raid Timing 1.6.4  |  local session",
+    "SWTOR Raid Timing 1.6.5  |  local session",
     "Start UTC  "+first.utc.ToString("O",Csv.Inv),"End UTC  "+(stop?StopUtc:DateTime.UtcNow).ToString("O",Csv.Inv),
     "Late log rows recovered  "+late,"Incomplete final fragments  "+(logs==null?0:logs.Fragments),
     "Game segments  "+parts,"TCP polls with fresh RTT  "+samples,"Frame records  "+framesN,

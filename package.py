@@ -3,7 +3,7 @@ from zipfile import ZipFile,ZIP_DEFLATED
 import hashlib,shutil,sys
 root=Path(__file__).parent.resolve()
 out=Path(sys.argv[1]).resolve()
-base='SWTOR-Raid-Timing-1.6.4'
+base='SWTOR-Raid-Timing-1.6.5'
 pkg=out/(base+'-Players')
 pkg.mkdir(parents=True,exist_ok=True)
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()

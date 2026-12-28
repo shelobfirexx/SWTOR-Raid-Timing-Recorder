@@ -106,14 +106,19 @@ static class Volunteer {
 // Numeric setup only. Capture permissions, aliases, log paths and keybinds are never restored.
 sealed class PlayerOptions {
  public bool remember,updates,zeal;
+ public NoticeMode mode;
  public int queue;
  public string rating="",level="85";
  public static PlayerOptions Read(string path){
   try{
    if(!File.Exists(path)||new FileInfo(path).Length>256)return new PlayerOptions();
    string[] a=File.ReadAllText(path).Split('|');
-   if(a.Length!=6||a.Any(x=>!Regex.IsMatch(x,@"\A[0-9]{0,5}\z"))||a[0]!="1"||a[1].Length>1)return new PlayerOptions();
+   if((a.Length!=6&&a.Length!=7)||a.Any(x=>!Regex.IsMatch(x,@"\A[0-9]{0,5}\z"))||a[0]!="1"||a[1].Length>1)return new PlayerOptions();
    var p=new PlayerOptions{updates=a[1]=="1"};
+   if(a.Length==7){
+    if(a[6]!="0"&&a[6]!="1"&&a[6]!="2")return new PlayerOptions();
+    p.mode=(NoticeMode)(a[6][0]-'0');
+   }
    if(a[2]=="")return p;
    int q,l;
    if(!int.TryParse(a[3],out l)||l<1||l>100||!int.TryParse(a[4],out q)||q<0||q>5)return new PlayerOptions();
@@ -123,8 +128,9 @@ sealed class PlayerOptions {
  public void Save(string file){
   Directory.CreateDirectory(Path.GetDirectoryName(file));
   if(File.Exists(file)&&(File.GetAttributes(file)&FileAttributes.ReparsePoint)!=0)throw new IOException("Linked settings files are unsupported.");
-  if(!updates&&!remember){if(File.Exists(file))File.Delete(file);return;}
+  if(!updates&&!remember&&mode==NoticeMode.Quiet){if(File.Exists(file))File.Delete(file);return;}
   var data="1|"+(updates?"1":"0")+"|"+(remember?Setup.ParseRating(rating)+"|"+level+"|"+queue+"|"+(zeal?"1":"0"):"|||");
+  data+="|"+(int)mode;
   string tmp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
   try{File.WriteAllText(tmp,data);if(File.Exists(file))File.Replace(tmp,file,null);else File.Move(tmp,file);}
   finally{if(File.Exists(tmp))File.Delete(tmp);}
@@ -134,10 +140,11 @@ sealed class PlayerOptions {
 sealed partial class Recorder {
  Button setupCheck,practiceButton,preferences;
  bool autoCheck,remember;
+ NoticeMode noticeMode;
  static string SettingsPath {get{return Path.Combine(Archive.Base,"preferences-v1.txt");}}
  void LoadOptions(){
   var p=PlayerOptions.Read(SettingsPath);
-  autoCheck=p.updates;remember=p.remember;
+  autoCheck=p.updates;remember=p.remember;noticeMode=p.mode;
   if(!remember)return;
   rating.Text=p.rating;level.Text=p.level;queueIndex=p.queue;zeal.Checked=p.zeal;
   queue.Text=(queueIndex==0?"Unknown":((queueIndex-1)*.25).ToString("0.00",Csv.Inv))+"   ▾";
@@ -187,7 +194,7 @@ sealed partial class Recorder {
  }
  void Options(){
   if(busy||run!=null)return;
-  using(var f=Sheet("Preferences",316)){
+  using(var f=Sheet("Preferences",480)){
    var saveSetup=new CheckBox{Dock=DockStyle.Top,Text="Remember current level, rating, queue and Zeal",Checked=remember,Height=42,ForeColor=mint};
    var updates=new CheckBox{Dock=DockStyle.Top,Text="Check GitHub for new releases at startup",Checked=autoCheck,Height=42,ForeColor=mint};
    var actions=new FlowLayoutPanel{Dock=DockStyle.Bottom,FlowDirection=FlowDirection.RightToLeft,AutoSize=true};
@@ -195,15 +202,21 @@ sealed partial class Recorder {
    f.Controls.Add(new Label{Dock=DockStyle.Fill,Text="Sends a version request to GitHub now if newly enabled, then once per launch. GitHub sees your IP address. No player data is sent. No automatic download or install.",ForeColor=muted});
    f.Controls.Add(updates);
    f.Controls.Add(new Label{Dock=DockStyle.Top,Height=63,Text="Save a snapshot on this PC. Untick and save to forget it. Your name, keybinds and consent are never saved here.",ForeColor=muted});
-   f.Controls.Add(saveSetup);f.Controls.Add(actions);
+   f.Controls.Add(saveSetup);
+   var modes=new ComboBox{Dock=DockStyle.Top,DropDownStyle=ComboBoxStyle.DropDownList,AccessibleName="Keybind notifications"};
+   modes.Items.AddRange(new object[]{"Quiet","Normal","Silent"});modes.SelectedIndex=(int)noticeMode;
+   f.Controls.Add(new Label{Dock=DockStyle.Top,Height=98,ForeColor=muted,Text="Quiet warns once for capture failures or stale logs. Normal also flags missing presses and gives one chat reminder after 15 seconds of combat. Silent keeps status in the app and tray only."});
+   f.Controls.Add(modes);
+   f.Controls.Add(new Label{Dock=DockStyle.Top,Height=26,Text="Keybind notifications",ForeColor=mint});
+   f.Controls.Add(actions);
    if(f.ShowDialog(this)!=DialogResult.OK)return;
    try{
-    var p=new PlayerOptions{remember=saveSetup.Checked,updates=updates.Checked,queue=queueIndex,zeal=zeal.Checked};
+    var p=new PlayerOptions{mode=(NoticeMode)modes.SelectedIndex,remember=saveSetup.Checked,updates=updates.Checked,queue=queueIndex,zeal=zeal.Checked};
     if(p.remember){
      int n;if(!int.TryParse(level.Text,out n)||n<1||n>100)throw new ArgumentException("Enter your level before saving.");
      p.level=n.ToString(Csv.Inv);p.rating=Setup.ParseRating(rating.Text);
     }
-    p.Save(SettingsPath);bool check=p.updates&&!autoCheck;autoCheck=p.updates;remember=p.remember;
+    p.Save(SettingsPath);bool check=p.updates&&!autoCheck;autoCheck=p.updates;remember=p.remember;noticeMode=p.mode;
     if(check)CheckRelease();
    }catch(Exception error){Msg("Settings were not saved.\n"+error.Message);}
   }

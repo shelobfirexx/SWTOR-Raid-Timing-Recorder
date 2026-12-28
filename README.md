@@ -1,8 +1,14 @@
-# SWTOR Raid Timing Recorder 1.6.4
+# SWTOR Raid Timing Recorder 1.6.5
 
 A Windows x64 recorder for comparing ability timing across raid perspectives. It collects local timing data for SWTORSim research. There is no automatic upload. The Windows build is unsigned.
 
-[Windows x64 player ZIP](https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/releases/download/v1.6.4/SWTOR-Raid-Timing-1.6.4-Players.zip) · [All releases](https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/releases) · [Read the player instructions](START%20HERE.txt) · [Raid leader and analysis guide](LEADER.md)
+[Windows x64 player ZIP](https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/releases/download/v1.6.5/SWTOR-Raid-Timing-1.6.5-Players.zip) · [All releases](https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/releases) · [Read the player instructions](START%20HERE.txt) · [Raid leader and analysis guide](LEADER.md)
+
+## Changes in 1.6.5
+
+Set **Preferences → Keybind notifications** before recording. Quiet is the default, including for existing players. It warns once per capture failure or stale log incident. Normal also warns about missing presses and shows one silent reminder per chat pause after 15 seconds of foreground combat with recent activity. Silent keeps the recorder and tray status without banners or sounds.
+
+Switching windows and opening chat no longer trigger immediate alerts. Returning to SWTOR restores eligible sampling after focus loss alone. Always resume explicitly after typing. The 45-second repeats are gone. Pauses and coverage gaps remain in the recording.
 
 ## Changes in 1.6.4
 
@@ -17,7 +23,7 @@ Read the [privacy and verification guide](PRIVACY.md) before participating. The 
 
 Keep frame timing enabled to check the game clock against local presentations at export. The recorder preserves the original combat log, records both timestamps for matching, and suppresses unresolved clock conflicts. Corrected activation times must have local frame coverage. The recorder skips matches in frame gaps longer than 250 ms and beyond the last frame in a fitted window. A long gap in keybind capture no longer consumes an entire half of the association test.
 
-Keybind interruptions produce a persistent tray warning, sound and recurring reminders, including a brief passive desktop notice in game. After closing chat, use **Ctrl+Alt+F10** while SWTOR is in front or choose **Resume keybinds**. Keybind capture remains optional. The ZIP includes capture transitions and pause reasons when enabled. The monitor cannot recover missed input. Look in SUMMARY.txt and shortcut_status.csv before interpreting a gap.
+Version 1.6.3 introduced interruption warnings. See 1.6.5 above for current behaviour. After closing chat, use **Ctrl+Alt+F10** while SWTOR is in front or choose **Resume keybinds**. Keybind capture remains optional. The ZIP includes capture transitions and pause reasons when enabled. The monitor cannot recover missed input. Look in SUMMARY.txt and shortcut_status.csv before interpreting a gap.
 
 ## Changes in 1.6.2
 
@@ -90,4 +96,4 @@ python .\package.py .\dist
 
 The build checks the SHA-256 of the bundled Intel PresentMon helper before embedding it. See [PresentMon-LICENSE.txt](PresentMon-LICENSE.txt). The helper is a third-party binary. Its source is outside this repository.
 
-The expected offline results are 116 recorder checks, 145 keybind checks, 113 ground timing checks, 29 clock and interruption checks, 23 volunteer workflow checks and 21 Python tests. No private replays are required. French key legends and wheel input were tested with synthetic examples. No live raid validation is included.
+The expected offline results are 116 recorder checks, 145 keybind checks, 113 ground timing checks, 56 clock and interruption checks, 27 volunteer workflow checks and 21 Python tests. No private replays are required. French key legends and wheel input were tested with synthetic examples. No live raid validation is included.

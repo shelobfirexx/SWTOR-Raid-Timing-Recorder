@@ -1,10 +1,10 @@
-# SWTOR Raid Timing 1.6.4 • Raid leader notes
+# SWTOR Raid Timing 1.6.5 • Raid leader notes
 
 Give each consenting participant the **player ZIP**. The recorder has a different name and folder from the Rapid Shots recorder. Run just one recorder per PC. A shared raid label is optional. Players can use their own alacrity and queue settings. Ask them to record from just before the first pull to about ten seconds after the last combat. There is no countdown or need to start simultaneously.
 
 ## Suggested message for the raid
 
-**SWTOR Raid Timing Recorder v1.6.4 | Volunteers wanted**
+**SWTOR Raid Timing Recorder v1.6.5 | Volunteers wanted**
 
 I'm comparing the same fights across several PCs to improve how SWTORSim models Alacrity and the GCD. This helps us see whether longer gaps between abilities coincide with network delays, frame drops or timing changes across the raid.
 
@@ -27,9 +27,9 @@ If you use a targeting circle, you can also tick **Include left-click times** in
 Read START HERE in the Windows ZIP. The app is unsigned. Enable SWTOR combat logging and start recording before the first pull. Wait 10 seconds after the last fight, then click **Stop & create ZIP**. Review the ZIP and send it to me privately. It includes the combat log if enabled. You can help with keybinds off.
 
 **Source code and releases**
-https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder
+https://github.com/shelobfirexx/SWTOR-Raid-Timing-Recorder/releases/latest
 
-## Volunteer setup in 1.6.4
+## Volunteer setup in 1.6.5
 
 Ask players to read PRIVACY.md and START HERE.txt. Explain who can see a ZIP and how long you intend to keep it. Run Check setup and an optional private 30-second test before the raid. Each player must start a separate recording. A test does not save a ZIP. The recording report separates non-ground activation coverage from matching. Do not treat a high percentage as evidence of accuracy. Use Show ZIPs after reviewing the report.
 
@@ -101,7 +101,7 @@ Except for wheel events, press times are rising edges with a nominal four millis
 
 ### Clock and coverage checks in 1.6.3
 
-Start with SUMMARY.txt and shortcut_status.csv. A guard pause stays latched across pulls. Reminders recur every 45 seconds with a warning icon, Windows notifications and sound, and a seven-second desktop banner while SWTOR is in front. Ctrl+Alt+F10 is registered only during a foreground pause, when available. Use the tray if another program has the keybind. The monitor checks the sampler heartbeat, stale log events, missing coverage and a run of at least four local activations over at least 15 seconds without an approved press. These warnings can also arise when a player uses unselected abilities. A sampler failure calls for a fresh session. Loss of focus and a stale combat lease recover when eligible. A pause always needs explicit resume. The recorder cannot guarantee that Windows displays a warning over an exclusive fullscreen game.
+Start with SUMMARY.txt and shortcut_status.csv. A guard pause stays latched across pulls. Quiet (default) warns once per keybind sampler failure or stale combat log incident. Normal adds missing-press warnings and a single silent chat reminder per pause after 15 seconds of active foreground combat. Silent leaves only status in the recorder and tray. The warning count tracks conditions, regardless of which notices appeared. Ctrl+Alt+F10 is registered only during a foreground pause, when available. Use the tray if another program has the keybind. The monitor checks the sampler heartbeat, stale log events, missing coverage and a run of at least four local activations over at least 15 seconds without an approved press. These warnings can also arise when a player uses unselected abilities. A sampler failure calls for a fresh session. Loss of focus and a stale combat lease recover when eligible. A pause always needs explicit resume. The recorder cannot guarantee that Windows displays a warning over an exclusive fullscreen game.
 
 The game clock may lead or trail the PC clock even after conversion to UTC. Original timestamps remain in the combat text and activations.csv. For keybind analysis, join by part and line. In press_evidence.csv and ground_targets.csv, event_utc is the clock used for input matching. Do not apply the correction twice. These estimates cannot identify server receipt time, eligibility or acceptance.
 
@@ -180,9 +180,9 @@ The player can choose Save on this PC before closing or starting another run. It
 
 Offline checks cover zero inferred matches, matching the first exported ID to its labelled keybind, modifiers and mouse keys, ID search, local save and reload, session isolation, and exclusion from shared ZIPs.
 
-## Validation for 1.6.4
+## Validation for 1.6.5
 
-Offline checks exercise private tests without session output, consent text, report calculations, settings and update URL handling. A multi-player raid pilot is still required to validate the workflow under real load.
+Offline checks cover chat, manual pauses, focus changes, new pulls, alert suppression and recovery. They also exercise private tests without session output, consent text, report calculations, settings and update URL handling. The notification changes follow feedback from the 1.6.4 pilot. They still need testing in a live raid.
 
 ## Validation for 1.6.3
 

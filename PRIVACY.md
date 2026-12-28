@@ -1,4 +1,4 @@
-# Privacy and verification • v1.6.4
+# Privacy and verification • v1.6.5
 
 Participation is voluntary. You can leave keybinds and left clicks off. Read the review screen before each test or recording. Only send a session ZIP after inspecting it. Ask the organiser about access, storage, retention and deletion before sharing. Never post recordings, combat logs or XML in a public issue.
 
@@ -19,7 +19,7 @@ The recorder does not upload sessions. The optional update check is off by defau
 
 ## Local files and removal
 
-Under %LOCALAPPDATA%\SWTOR Raid Timing, Sessions holds working data and To share holds ZIPs. Delete both copies after reviewing your retention needs. Local diagnostic files stay out of the share ZIP. Use My button IDs to delete optional private mappings saved under your Windows account. Preferences saves only numeric setup choices and the optional update flag in preferences-v1.txt. Untick both options and save to remove it. Deleting local copies cannot remove copies already shared.
+Under %LOCALAPPDATA%\SWTOR Raid Timing, Sessions holds working data and To share holds ZIPs. Delete both copies after reviewing your retention needs. Local diagnostic files stay out of the share ZIP. Use My button IDs to delete optional private mappings saved under your Windows account. Preferences saves only numeric setup choices, notification mode and the optional update flag in preferences-v1.txt. Select Quiet, untick both options and save to remove it. Deleting local copies cannot remove copies already shared.
 
 ## Verify the build
 

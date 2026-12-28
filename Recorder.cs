@@ -11,8 +11,8 @@ using System.Runtime.InteropServices;
 
 [assembly: AssemblyTitle("SWTOR Raid Timing")]
 [assembly: AssemblyProduct("SWTOR Raid Timing")]
-[assembly: AssemblyVersion("1.6.4.0")]
-[assembly: AssemblyFileVersion("1.6.4.0")]
+[assembly: AssemblyVersion("1.6.5.0")]
+[assembly: AssemblyFileVersion("1.6.5.0")]
 
 // A failure to open the folder is independent of the export result.
 internal static class FolderViewer {
@@ -94,9 +94,9 @@ sealed partial class Recorder : Form {
  const int ResumeId=0x52A;
  [DllImport("user32.dll")]static extern bool RegisterHotKey(IntPtr h,int id,uint modifiers,uint key);
  [DllImport("user32.dll")]static extern bool UnregisterHotKey(IntPtr h,int id);
- bool resumeRegistered,alertInGame;
+ bool resumeRegistered;
  string lastAlert="";
- long nextAlert,hideNotice;
+ long hideNotice;
  ShortcutNotice notice;
  void ResumeKey(bool enable){
   if(enable==resumeRegistered)return;
@@ -117,9 +117,8 @@ sealed partial class Recorder : Form {
   long now=Clock.Now;
   string alert=c==null||session.stop||session.done?"":c.Health(DateTime.UtcNow,now);
   bool paused=alert=="paused";
-  bool inGame=alert!=""&&c.InGame;
-  if(inGame&&!alertInGame)nextAlert=now;
-  alertInGame=inGame;
+  bool inGame=c!=null&&!session.stop&&!session.done&&c.InGame;
+  bool notify=c!=null&&!session.stop&&!session.done&&c.Notify(noticeMode,alert,inGame,DateTime.UtcNow,now);
   ResumeKey(paused&&inGame);
   if(notice!=null&&notice.Visible&&(!inGame||alert!=lastAlert||now>=hideNotice))notice.Hide();
   if(alert!=""){
@@ -129,16 +128,14 @@ sealed partial class Recorder : Form {
    shortcutStatus.ForeColor=amber;
    Text=subject+"   /   SWTOR Raid Timing";
    tray.Text=subject+"   /   Raid Timing";
-   if(CombatInput.Notify(alert,lastAlert,now,nextAlert)){
-    nextAlert=now+45*Stopwatch.Frequency;
-    try{tray.ShowBalloonTip(10000,subject,advice,ToolTipIcon.Warning);}catch{}
-    try{System.Media.SystemSounds.Exclamation.Play();}catch{}
-    if(inGame)try{
+   if(notify){
+    if(!paused)try{System.Media.SystemSounds.Exclamation.Play();}catch{}
+    try{
      if(notice==null||notice.IsDisposed)notice=new ShortcutNotice();
      notice.Display(subject,advice);hideNotice=now+7*Stopwatch.Frequency;
     }catch{}
    }
-  }else if(lastAlert!=""){title.ForeColor=light;Text="SWTOR Raid Timing   /   1.6.4";}
+  }else if(lastAlert!=""){title.ForeColor=light;Text="SWTOR Raid Timing   /   1.6.5";}
   if(lastAlert!=alert)tray.Icon=alert==""?Icon:SystemIcons.Warning;
   lastAlert=alert;
  }
@@ -209,11 +206,11 @@ sealed partial class Recorder : Form {
   return Put(new CheckBox{Text=s,Checked=true,AutoSize=false,ForeColor=light,UseMnemonic=false,Font=new Font("Segoe UI",10)},24,y,566,24);
  }
  public Recorder(bool previewOnly=false){
-  Text="SWTOR Raid Timing   /   1.6.4";StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedSingle;
+  Text="SWTOR Raid Timing   /   1.6.5";StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedSingle;
   Font=new Font("Segoe UI",10);BackColor=bg;ForeColor=light;MaximizeBox=false;AutoScroll=true;
   AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(614,751);
   Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath)??SystemIcons.Application;
-  L("SWTOR    /    RAID TIMING     •     1.6.4",24,17,370,22,9,mint,true);
+  L("SWTOR    /    RAID TIMING     •     1.6.5",24,17,370,22,9,mint,true);
   elapsed=L("00:00:00",445,34,145,38,16,light,true);elapsed.TextAlign=ContentAlignment.TopRight;
   title=L("Recording setup",22,39,418,39,20,light,true);
   help=L(Session.Admin?"Administrator mode. Use Check setup to verify available signals.":"Standard mode. Combat logs and keybinds work without elevation. Windows may limit TCP and frame data.",24,82,582,40,10,Session.Admin?muted:amber);
